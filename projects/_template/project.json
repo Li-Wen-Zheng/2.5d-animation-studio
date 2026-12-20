@@ -1,0 +1,16 @@
+{
+  "name": "__PROJECT_NAME__",
+  "title": "__PROJECT_TITLE__",
+  "type": "__PROJECT_TYPE__",
+  "style": "2.5D（3D Three.js 场景 + 2D 人物）",
+  "styleNotes": "",
+  "fps": 24,
+  "resolution": {
+    "width": 1280,
+    "height": 720
+  },
+  "episodes": [
+    "ep01"
+  ],
+  "createdAt": "__CREATED_AT__"
+}

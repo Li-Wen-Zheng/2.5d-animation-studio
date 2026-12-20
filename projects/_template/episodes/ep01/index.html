@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>2.5D 动画预览器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11131d;
+      --panel: #191d2b;
+      --line: #2a3047;
+      --text: #eef1f8;
+      --muted: #9aa3bd;
+      --accent: #ff9a68;
+      --accent-2: #72e0d1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .title { display: flex; align-items: baseline; gap: 10px; }
+    .title strong { font-size: 16px; }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 154, 104, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(255, 154, 104, 0.35);
+    }
+    .tabs, .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button {
+      background: #23283b;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: #4b557a; }
+    button.active { background: #333b56; border-color: var(--accent-2); color: var(--accent-2); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #191311; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .stage-wrap {
+      position: relative;
+      width: min(100%, 1180px);
+      aspect-ratio: 16 / 9;
+      background: #0a0c12;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(12, 14, 22, 0.72);
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .controls {
+      width: min(100%, 1180px);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .row input[type="range"] { flex: 1; min-width: 180px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    #notice {
+      font-size: 13px;
+      color: var(--accent-2);
+      min-height: 18px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <strong id="projectTitle">2.5D 动画预览</strong>
+      <span class="badge" id="stageBadge">场景审阅</span>
+    </div>
+    <div class="tabs" id="stageTabs">
+      <button data-stage="scene">3a 场景</button>
+      <button data-stage="characters">3b 人物</button>
+      <button data-stage="animation">4b 动作与运镜</button>
+      <button data-stage="final">5 音效与氛围</button>
+    </div>
+    <div class="actions">
+      <button id="toggleCam" hidden>自由视角</button>
+      <button id="toggleSound" hidden>声音：开</button>
+      <button id="exportBtn" class="primary" hidden>导出 WebM</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage-wrap">
+      <canvas id="screen" width="1280" height="720"></canvas>
+      <div class="hud" id="hud">拖动环绕视角，滚轮缩放</div>
+    </div>
+
+    <div class="controls">
+      <div class="row" id="transportRow" hidden>
+        <button id="playBtn">▶ 播放</button>
+        <button id="prevBtn">◀</button>
+        <button id="nextBtn">▶</button>
+        <input id="scrubber" type="range" min="0" max="191" value="0">
+        <span class="meta" id="frameInfo">F 000 / 191</span>
+      </div>
+      <div class="row">
+        <span class="meta" id="stageHint">提示：请审阅 3D 场景的构图、比例与画风，满意后再进入 2D 人物制作。</span>
+        <span id="notice" role="status"></span>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

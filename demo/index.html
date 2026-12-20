@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>叠影 · 动画工作台</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" fill="none"><path d="M3 10 15 3 27 10 15 17Z" fill="#ffc593"/><path d="m3 15 12 7 12-7M3 20l12 7 12-7" stroke="#ff8059" stroke-width="2.5"/></svg>叠影 <small>动画工作台</small></div>
+  <div class="group" id="clips"><button data-clip="slice">最后一片</button><button data-clip="fight">双人攻防</button><button data-clip="acting">肢体表演</button></div>
+  <div class="tools"><button id="open">打开工程</button><input hidden id="file" type="file" accept=".json"><button id="save">保存工程</button><button id="still">导出 PNG</button><button id="video" class="accent">导出视频</button></div>
+</header>
+<main>
+<section class="monitor">
+  <div class="bar"><div class="sceneName"><i></i><strong id="title"></strong></div>
+    <div class="tools">
+    <select aria-label="镜头" id="cam"><option value="auto">导演镜头</option><option value="wide">全景固定</option><option value="orbit">自由环绕</option><option value="a">赤焰特写</option><option value="b">青岚特写</option></select>
+    <button id="sound" aria-pressed="true">声音</button><button id="rig" aria-pressed="false">骨骼</button><button id="fx" aria-pressed="true">特效</button><button id="full" title="预览全屏" aria-label="预览全屏">⛶</button></div>
+  </div>
+  <div id="view"><canvas width="1280" height="720" id="screen"></canvas><div id="error" hidden></div></div>
+  <div class="transport"><div id="time"></div>
+    <div class="tools">
+      <button id="start" title="回到开头" aria-label="回到开头">|◀</button>
+      <button id="prev" title="上一帧 ←" aria-label="上一帧">◀</button>
+      <button id="play" title="播放 / 暂停 · 空格" aria-label="播放"></button>
+      <button id="next" title="下一帧 →" aria-label="下一帧">▶</button>
+      <button id="loop" aria-pressed="true" title="循环播放" aria-label="循环播放">↻</button>
+    </div>
+    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1.0×</option><option value="1.5">1.5×</option></select>
+  </div>
+</section>
+<aside>
+  <div class="bar"><b>动作编辑</b><div class="tools"><button id="undo" title="撤销 Ctrl+Z">撤销</button><button id="redo">重做</button></div></div>
+  <div class="inspector">
+  <div class="group" id="actors"><button data-who="0"><i></i>赤焰</button><button data-who="1"><i></i>青岚</button></div>
+  <div class="label"><b>姿势微调</b><span id="keyState"></span></div>
+  <div id="params"></div>
+  <div class="keyTools"><button id="key">◇ 插入关键帧</button><button id="remove">删除帧</button></div>
+  <p>拖动滑杆自动记录关键帧。相邻帧之间平滑过渡，片段两端自动回到原动作。</p>
+  <hr>
+  <div class="label"><b>镜头与表现</b><button id="reset">恢复默认</button></div>
+  <div id="global"></div>
+  <p>拖动画面可平移二维镜头或环绕三维场景，滚轮调整远近。切回导演镜头可恢复运镜。</p>
+  </div>
+</aside>
+<section class="timeline">
+  <div class="bar"><b>时间轴 <small>24 FPS</small></b><span id="beat"></span><span id="frame"></span></div>
+  <div class="tracks">
+    <div class="names"><span>帧</span><span>分镜</span><span><i></i>赤焰</span><span><i></i>青岚</span></div>
+    <div id="lanes" role="slider" tabindex="0" aria-label="时间轴" aria-valuemin="0"></div>
+  </div>
+</section>
+</main>
+<div id="notice" role="status"></div>
+<script src="dist/studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "stackframe-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild demo/src/app.js --bundle --format=iife --minify --legal-comments=inline --outfile=demo/dist/studio.js",
+    "test": "node --test tests/*.test.js",
+    "new-project": "node scripts/new-project.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.12", "playwright-core": "1.56.1" }
+}

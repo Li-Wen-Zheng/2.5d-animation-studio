@@ -1,0 +1,103 @@
+{
+  "renderingStandard": {
+    "method": "8-direction prebaked texture atlas (5 unique views mirrored: front / front34 / side / back34 / back)",
+    "cellSize": { "width": 280, "height": 420 },
+    "atlasSize": { "width": 1400, "height": 420 },
+    "groundBaseline": "CELL_H - 6",
+    "material": { "alphaTest": 0.45, "transparent": false, "depthWrite": true, "side": "DoubleSide", "generateMipmaps": false },
+    "billboarding": "Cylindrical (Y-axis only) with hysteresis ~0.06 rad",
+    "earRule": "Layered behind skull on front/back; near ear only on front34/back34; mid-back of head on side view",
+    "crowdRule": "Strong silhouette/hair/outfit/prop/height/build diversity with muted colors so hero stands out",
+    "celShadingAndExpression": "Closed warm-black ink #1a1816, fillRimStroke cel shadow + subtle env rim light; expressive large white sclera, tired eyelids/eye bags, angular pupils, layered open mouth (cavity/tongue/teeth), sweat drop #a8e8ff",
+    "fileOrganization": "Modular by category under actors/ (core.js, hero.js, guards.js, infected.js, students.js, workers.js, elders.js, families.js, citizens.js; future teachers.js/doctors.js etc.)",
+    "rigging": "Modular limbs (legL/legR/torso/armL/armR/head) pivoted at joints for real leg stepping, arm swinging, prop holding, and UV expression row switching",
+    "forbidden": ["per-frame Canvas redraw", "real-time face warping math", "semi-transparent crossfade between views", "dumping all characters into one monolithic file"]
+  },
+  "characters": [
+    {
+      "id": "hero",
+      "name": "失忆男主（暂代号 07）",
+      "role": "主角",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "2.5D 纸片立绘，约 4.5 头身偏写实插画比例（Step 3b 待确认）",
+        "palette": {
+          "primary": "#5b7083",
+          "secondary": "#2f3542",
+          "accent": "#e87d35",
+          "outline": "#161922"
+        },
+        "notes": "沾灰浅灰蓝连帽夹克、暗橙色围带/内衬（昏暗人群中的视觉焦点）、右手腕戴着断裂的白色 07 号手环、深灰工装裤与旧靴。眼神从迷茫警惕转为惊愕。"
+      },
+      "personality": "冷静、敏锐、失忆但保留极强求生直觉与肌肉记忆"
+    },
+    {
+      "id": "guard_a",
+      "name": "防空洞值守员 A（登记员）",
+      "role": "配角",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "与主角同比例，约 4.5 头身",
+        "palette": {
+          "primary": "#384654",
+          "secondary": "#1f2730",
+          "accent": "#d9b84a",
+          "outline": "#141820"
+        },
+        "notes": "深灰蓝制服、黄黑反光肩带、手持登记板，看到 07 号手环时神色有异。"
+      },
+      "personality": "克制、似乎知晓某些内情"
+    },
+    {
+      "id": "guard_b",
+      "name": "防空洞值守员 B（门卫）",
+      "role": "配角",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "与主角同比例，约 4.5 头身",
+        "palette": {
+          "primary": "#35424f",
+          "secondary": "#1c242c",
+          "accent": "#e05a47",
+          "outline": "#141820"
+        },
+        "notes": "深灰蓝制服、肩带红色袖章/反光条、手持警用指挥棒，驻守气密门侧。"
+      },
+      "personality": "紧张、严厉、试图压住混乱"
+    },
+    {
+      "id": "infected",
+      "name": "初变异感染者（灰衣男子）",
+      "role": "敌对/威胁",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "同比例但姿态佝偻扭曲",
+        "palette": {
+          "primary": "#5b5f63",
+          "secondary": "#6d7f76",
+          "accent": "#6bff8e",
+          "outline": "#131718"
+        },
+        "notes": "灾变前普通灰衣夹克/衬衫，皮肤呈灰青色、脖颈有隐约青绿血管纹、瞳孔泛幽绿辐射微光。"
+      },
+      "personality": "失去理智、受刺激暴起扑击"
+    },
+    {
+      "id": "crowd",
+      "name": "避难人群群像",
+      "role": "群像",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "同比例低对比度剪影/半写实群像，避免抢主角风头",
+        "palette": {
+          "primary": "#4a4e57",
+          "secondary": "#333740",
+          "accent": "#8c929e",
+          "outline": "#181a22"
+        },
+        "notes": "约 12~18 名差异化市民（抱孩子的母亲、戴眼镜上班族、老人、背书包学生、捂脸低泣者等），分布前中后景。"
+      },
+      "personality": "恐慌、压抑、猜疑"
+    }
+  ]
+}

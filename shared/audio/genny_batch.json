@@ -1,0 +1,145 @@
+{
+  "out_dir": "shared/audio/sfx",
+  "sounds": [
+    {
+      "out": "alarm_red_alert.wav",
+      "duration": 2.4,
+      "layers": [
+        { "type": "sfx", "kind": "alarm", "params": { "freq": 640, "freq2": 880, "rate": 3.2, "dur": 2.4, "wave": "square" }, "gain": 0.42 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 2600 },
+        { "type": "reverb", "mix": 0.28, "size": 0.65 },
+        { "type": "normalize", "level": -3 }
+      ]
+    },
+    {
+      "out": "alarm_air_raid.wav",
+      "duration": 8.0,
+      "layers": [
+        { "type": "sfx", "kind": "siren", "params": { "low": 220, "high": 430, "rate": 0.24, "dur": 8.0 }, "gain": 0.45 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 950 },
+        { "type": "reverb", "mix": 0.45, "size": 0.85 },
+        { "type": "normalize", "level": -4 }
+      ]
+    },
+    {
+      "out": "door_blast_slam.wav",
+      "duration": 2.4,
+      "layers": [
+        { "type": "sfx", "kind": "door", "gain": 0.9 },
+        { "type": "sfx", "kind": "hit", "params": {}, "gain": 0.65, "at": 0.02 },
+        { "type": "sfx", "kind": "knock", "params": { "count": 1, "surface": "metal", "force": 1.0, "seed": 42 }, "gain": 0.85, "at": 0.0 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 1400 },
+        { "type": "reverb", "mix": 0.34, "size": 0.72 },
+        { "type": "normalize", "level": -1.5 }
+      ]
+    },
+    {
+      "out": "door_creak.wav",
+      "duration": 1.4,
+      "layers": [
+        { "type": "sfx", "kind": "creak", "params": { "dur": 1.3, "pitch": 0.78, "seed": 19 }, "gain": 0.85 }
+      ],
+      "fx": [
+        { "type": "reverb", "mix": 0.25, "size": 0.6 },
+        { "type": "normalize", "level": -3 }
+      ]
+    },
+    {
+      "out": "geiger_ambient.wav",
+      "duration": 6.0,
+      "layers": [
+        { "type": "sfx", "kind": "geiger", "params": { "dur": 6.0, "rate": 3.5, "seed": 11 }, "gain": 0.75 }
+      ],
+      "fx": [
+        { "type": "highpass", "cutoff": 700 },
+        { "type": "normalize", "level": -4 }
+      ]
+    },
+    {
+      "out": "geiger_spike.wav",
+      "duration": 4.0,
+      "layers": [
+        { "type": "sfx", "kind": "geiger", "params": { "dur": 4.0, "rate": 14.0, "seed": 77 }, "gain": 0.8 }
+      ],
+      "fx": [
+        { "type": "highpass", "cutoff": 650 },
+        { "type": "normalize", "level": -3 }
+      ]
+    },
+    {
+      "out": "heartbeat_slow.wav",
+      "duration": 6.0,
+      "layers": [
+        { "type": "sfx", "kind": "heartbeat", "params": { "rate": 1.0, "dur": 6.0 }, "gain": 0.95 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 260 },
+        { "type": "normalize", "level": -2 }
+      ]
+    },
+    {
+      "out": "heartbeat_fast.wav",
+      "duration": 6.0,
+      "layers": [
+        { "type": "sfx", "kind": "heartbeat", "params": { "rate": 1.7, "dur": 6.0 }, "gain": 0.95 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 300 },
+        { "type": "normalize", "level": -2 }
+      ]
+    },
+    {
+      "out": "crowd_walla_bed.wav",
+      "duration": 10.0,
+      "layers": [
+        { "type": "sfx", "kind": "crowd", "params": { "mood": "murmur", "size": 0.85, "dur": 10.0, "seed": 21 }, "gain": 0.75 },
+        { "type": "sfx", "kind": "crowd", "params": { "mood": "murmur", "size": 0.55, "dur": 10.0, "seed": 54 }, "gain": 0.55 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 2400 },
+        { "type": "reverb", "mix": 0.25, "size": 0.7 },
+        { "type": "normalize", "level": -4 }
+      ]
+    },
+    {
+      "out": "monster_growl.wav",
+      "duration": 2.0,
+      "layers": [
+        { "type": "sfx", "kind": "growl", "params": { "dur": 1.9, "size": 0.78, "seed": 33 }, "gain": 0.9 },
+        { "type": "sfx", "kind": "breath", "gain": 0.35, "at": 0.1 }
+      ],
+      "fx": [
+        { "type": "reverb", "mix": 0.3, "size": 0.65 },
+        { "type": "normalize", "level": -2 }
+      ]
+    },
+    {
+      "out": "card_flip.wav",
+      "duration": 0.6,
+      "layers": [
+        { "type": "sfx", "kind": "card", "gain": 0.9 },
+        { "type": "sfx", "kind": "paper", "gain": 0.45, "at": 0.04 }
+      ],
+      "fx": [
+        { "type": "normalize", "level": -3 }
+      ]
+    },
+    {
+      "out": "bunker_vent_drone.wav",
+      "duration": 12.0,
+      "layers": [
+        { "type": "sfx", "kind": "wind", "gain": 0.35 }
+      ],
+      "fx": [
+        { "type": "lowpass", "cutoff": 240 },
+        { "type": "normalize", "level": -8 }
+      ]
+    }
+  ]
+}

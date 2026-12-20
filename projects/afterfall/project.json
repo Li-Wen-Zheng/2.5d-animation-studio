@@ -1,0 +1,16 @@
+{
+  "name": "afterfall",
+  "title": "最终求生",
+  "type": "series",
+  "style": "2.5D（3D Three.js 场景 + 2D 人物）",
+  "styleNotes": "冷峻灰青混凝土基调 + 昏黄/冷白应急灯管 + 门缝幽绿辐射微光 + 暗红警示光；手绘做旧斑驳 Canvas 贴图，明暗有层次不死黑。",
+  "fps": 24,
+  "resolution": {
+    "width": 1280,
+    "height": 720
+  },
+  "episodes": [
+    "ep01"
+  ],
+  "createdAt": "2026-12-20T10:06:47.515Z"
+}

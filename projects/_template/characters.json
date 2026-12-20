@@ -1,0 +1,21 @@
+{
+  "characters": [
+    {
+      "id": "hero",
+      "name": "主角（待定）",
+      "role": "主角",
+      "firstAppearance": "ep01",
+      "appearance": {
+        "proportions": "2.5D 纸片立绘，约 3~4 头身（待确认）",
+        "palette": {
+          "primary": "#ff9e74",
+          "secondary": "#334155",
+          "accent": "#fff3c4",
+          "outline": "#1e2230"
+        },
+        "notes": "Step 2 / Step 3b 与用户确认后完善"
+      },
+      "personality": ""
+    }
+  ]
+}

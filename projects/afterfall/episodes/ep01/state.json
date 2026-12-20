@@ -1,0 +1,53 @@
+{
+  "project": "afterfall",
+  "episode": "ep01",
+  "currentStep": "completed",
+  "gates": {
+    "step1_project": {
+      "label": "Step 1 立项与单集/连载确认",
+      "status": "approved",
+      "notes": "项目名 afterfall，标题《最终求生》，连载 series，第 1 集 ep01；题材：废土辐射 + 丧尸，悬疑探索。"
+    },
+    "step2_story": {
+      "label": "Step 2 剧情流程与每段出场人物",
+      "status": "approved",
+      "notes": "用户确认 ep01《B-07 防空洞》48s/5段剧本、末日第1天+失忆男主+防空洞人群+全程内心独白。"
+    },
+    "step3a_scene": {
+      "label": "Step 3a 3D 场景与整体画风（用户满意）",
+      "status": "approved",
+      "notes": "用户确认 B-07 防空洞 3D 场景（加长纵深、左右暗廊支通道、双扇微开气密门及门外末日街景）。"
+    },
+    "step3b_characters": {
+      "label": "Step 3b 2D 人物（用户满意）",
+      "status": "approved",
+      "notes": "用户确认 8 方向预烘焙图集 + alphaTest + Cylindrical Billboarding + 严格贴地 + 差异化群像标准，已记录至 story-bible.md 和 characters.json。"
+    },
+    "step4a_camera_plan": {
+      "label": "Step 4a 运镜策略与特效规划（用户同意）",
+      "status": "approved",
+      "notes": "用户确认开场 0A 俯瞰防空洞 -> 0B 给到男主 -> 片段 1~5 共 12 镜运镜与特效策略。"
+    },
+    "step4b_animation": {
+      "label": "Step 4b 人物动作、运镜与特效预览（用户满意）",
+      "status": "approved",
+      "notes": "用户确认升级后的 2D 人物、UE5 五分类灯光 + 物理平方反比衰减 + 动态间接漫反射 GI、灰黑导演工作台、运镜与性能表现满意。"
+    },
+    "step5a_polish": {
+      "label": "Step 5a 音效、音乐与整体氛围（用户满意）",
+      "status": "approved",
+      "notes": "已建立公共音效库 shared/audio/（308 个音频文件）；已完成 ep01 钢琴独奏 + 中文男主独白 + 混乱人声群像 + 公共库音效混音主轨 assets/ep01_master.wav（48.00s / 48kHz）并接入 audio.js。"
+    },
+    "step5b_export": {
+      "label": "Step 5b 用户明确确认导出成品",
+      "status": "approved",
+      "exportedFiles": [
+        "projects/afterfall/episodes/ep01/exports/最终求生-ep01.mp4",
+        "projects/afterfall/episodes/ep01/exports/封面-抖音竖版-9x16.png",
+        "projects/afterfall/episodes/ep01/exports/封面-抖音主页-3x4.png"
+      ],
+      "notes": "用户确认仅导出 MP4 并配抖音封面。使用 GTX 1650 D3D11 硬件 GPU 仅 28.02s 渲染完成 1152 帧（1280x720 24fps H.264 + AAC 48kHz，35.15MB）。"
+    }
+  },
+  "updatedAt": "2026-12-20T12:22:30.000Z"
+}

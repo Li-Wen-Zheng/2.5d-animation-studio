@@ -1,0 +1,49 @@
+{
+  "project": "__PROJECT_NAME__",
+  "episode": "__EPISODE_ID__",
+  "currentStep": "step1_project",
+  "gates": {
+    "step1_project": {
+      "label": "Step 1 立项与单集/连载确认",
+      "status": "pending",
+      "notes": ""
+    },
+    "step2_story": {
+      "label": "Step 2 剧情流程与每段出场人物",
+      "status": "pending",
+      "notes": ""
+    },
+    "step3a_scene": {
+      "label": "Step 3a 3D 场景与整体画风（用户满意）",
+      "status": "pending",
+      "notes": ""
+    },
+    "step3b_characters": {
+      "label": "Step 3b 2D 人物（用户满意）",
+      "status": "pending",
+      "notes": ""
+    },
+    "step4a_camera_plan": {
+      "label": "Step 4a 运镜策略与特效规划（用户同意）",
+      "status": "pending",
+      "notes": ""
+    },
+    "step4b_animation": {
+      "label": "Step 4b 人物动作、运镜与特效预览（用户满意）",
+      "status": "pending",
+      "notes": ""
+    },
+    "step5a_polish": {
+      "label": "Step 5a 音效、音乐与整体氛围（用户满意）",
+      "status": "pending",
+      "notes": ""
+    },
+    "step5b_export": {
+      "label": "Step 5b 用户明确确认导出成品",
+      "status": "pending",
+      "exportedFiles": [],
+      "notes": ""
+    }
+  },
+  "updatedAt": "__CREATED_AT__"
+}

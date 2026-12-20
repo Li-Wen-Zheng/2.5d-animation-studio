@@ -1,0 +1,21 @@
+node_modules/
+work/
+demo/archive/
+
+# Exported videos & rendered media (keep .gitkeep)
+projects/*/episodes/*/exports/*
+!projects/*/episodes/*/exports/.gitkeep
+projects/*/episodes/*/assets/*.wav
+projects/*/episodes/*/assets/*.mp3
+projects/*/episodes/*/assets/*.ogg
+shared/audio/packs/
+shared/audio/sfx/
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
