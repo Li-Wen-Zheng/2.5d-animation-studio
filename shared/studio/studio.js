@@ -1,65 +1,14 @@
 import * as THREE from 'three'
-import {
-  timeline,
-  EASING_PRESETS,
-  DEFAULT_ACTION_BEATS,
-  getDefaultStudioData,
-  setActiveShots,
-  evaluateDirectorCamera,
-  evaluateEasing,
-  sampleCameraCurve
-} from './motion.js'
+import { EASING_PRESETS, evaluateEasing } from './camera.js'
 
 import {
   UE5_LIGHT_TYPES,
-  getDefaultLightActors,
+  getDefaultLightActors as defaultRig,
   LIGHT_RIG_PRESETS
 } from './lights.js'
 
-const STORAGE_KEY = 'afterfall_ep01_studio_v4'
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const r2 = (n) => Math.round(Number(n) * 100) / 100
-const fmtTc = (frame) => {
-  const sec = frame / timeline.fps
-  const m = Math.floor(sec / 60)
-  const s = Math.floor(sec % 60)
-  const cs = Math.floor((sec % 1) * 100)
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`
-}
-
-const ACTOR_CATEGORY_MAP = {
-  hero: 'hero',
-  guard_a: 'guards',
-  guard_b: 'guards',
-  infected: 'infected',
-  crowd_3: 'students',
-  crowd_11: 'students',
-  crowd_2: 'workers',
-  crowd_7: 'workers',
-  crowd_8: 'workers',
-  crowd_13: 'workers',
-  crowd_4: 'elders',
-  crowd_14: 'elders',
-  crowd_1: 'families',
-  crowd_9: 'families',
-  crowd_0: 'citizens',
-  crowd_5: 'citizens',
-  crowd_6: 'citizens',
-  crowd_10: 'citizens',
-  crowd_12: 'citizens'
-}
-
-const ACTOR_GROUPS = [
-  { key: 'hero', label: '主角 · 07', color: '#f5a65b' },
-  { key: 'guards', label: '值守员 / 安保', color: '#68b5ff' },
-  { key: 'infected', label: '感染者', color: '#68e89e' },
-  { key: 'students', label: '学生', color: '#ebe05c' },
-  { key: 'workers', label: '工友 / 上班族', color: '#9ab0c4' },
-  { key: 'elders', label: '老年人', color: '#c4a68b' },
-  { key: 'families', label: '妇幼家庭', color: '#e698b0' },
-  { key: 'citizens', label: '市民 / 坐姿', color: '#7fa1b8' }
-]
-
 const OVERLAY_DEFS = [
   { key: 'lightGizmos', label: 'UE5 发光点图标', color: '#d4d4d8' },
   { key: 'cameraPath', label: '运镜轨迹线 (3D)', color: '#a1a1aa' },
@@ -76,14 +25,6 @@ const SCENE_LAYER_DEFS = [
   { key: 'letterbox', label: '影院上下黑边', color: '#475569' },
   { key: 'vignette', label: '影院暗角 Vignette', color: '#334155' }
 ]
-
-const CAM_PRESETS = {
-  overview: { pos: [0.0, 7.6, 10.6], tgt: [0.0, 0.8, -3.5] },
-  side: { pos: [7.2, 3.2, -0.8], tgt: [-0.4, 1.2, -2.5] },
-  hero: { pos: [0.7, 1.65, 4.3], tgt: [-0.95, 1.15, 2.35] },
-  door: { pos: [0.0, 2.0, -7.8], tgt: [0.0, 1.4, -15.5] },
-  cage: { pos: [0.5, 2.2, 0.4], tgt: [3.2, 1.2, -3.2] }
-}
 
 const EYE_ON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.1" fill="currentColor" stroke="none"/></svg>`
 const EYE_OFF_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l12 12"/><path d="M1.5 8s2.4-4.5 6.5-4.5c1.3 0 2.5.4 3.5 1.1M14.5 8s-2.4 4.5-6.5 4.5c-1.3 0-2.5-.4-3.5-1.1"/></svg>`
@@ -120,6 +61,25 @@ export function createStudioController(ctx) {
     getPcm
   } = ctx
 
+  const fmtTc = (frame) => {
+    const sec = frame / timeline.fps
+    const m = Math.floor(sec / 60)
+    const s = Math.floor(sec % 60)
+    const cs = Math.floor((sec % 1) * 100)
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`
+  }
+
+
+  const { config, timeline, motion, storageKey: STORAGE_KEY, filePrefix } = ctx
+  const { evaluateDirectorCamera, sampleCameraCurve, getDefaultStudioData, setActiveShots } = motion
+  const getDefaultLightActors = () => clone(sceneBundle.lightSpecs ?? defaultRig())
+  const ACTOR_CATEGORY_MAP = config.cast?.categories ?? {}
+  const ACTOR_GROUPS = config.cast?.groups ?? actorsBundle.actors.map(a => ({
+    key: a.id, label: a.name ?? a.id, color: '#9ab0c4'
+  }))
+  const tracks = config.tracks ?? [{ key: 'segments', label: '剧情分段', color: '#9ab0c4' }]
+  const DEFAULT_ACTION_BEATS = motion.DEFAULT_ACTION_BEATS ??
+    (timeline.segments ?? []).map(s => ({ ...s, track: 'segments', color: '#9ab0c4' }))
   const $ = (id) => document.getElementById(id)
 
   // --- Load or init editable data ---
@@ -131,7 +91,7 @@ export function createStudioController(ctx) {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed.shots) && parsed.shots.length) data.shots = parsed.shots
-      if (Array.isArray(parsed.subtitles)) data.subtitles = parsed.subtitles
+      if (Array.isArray(parsed.subtitles) && (parsed.shots?.length || parsed.subtitles.length)) data.subtitles = parsed.subtitles
       if (Array.isArray(parsed.fxEvents) && parsed.fxEvents.length) data.fxEvents = parsed.fxEvents
       if (Array.isArray(parsed.lights)) data.lights = parsed.lights
       if (parsed.post && typeof parsed.post === 'object') data.post = { ...clone(DEFAULT_POST), ...parsed.post }
@@ -140,8 +100,8 @@ export function createStudioController(ctx) {
   setActiveShots(data.shots)
 
   const layers = {
-    lightGizmos: true,
-    cameraPath: true,
+    lightGizmos: config.lightGizmos ?? true,
+    cameraPath: config.cameraPath ?? true,
     frustum: true,
     grid: false,
     safeGuides: false,
@@ -159,8 +119,7 @@ export function createStudioController(ctx) {
   const trackVisible = {
     shots: true,
     keyframes: true,
-    hero: true,
-    infected: true,
+    ...Object.fromEntries(tracks.map(t => [t.key, true])),
     fx: true,
     subtitles: true,
     audio: true
@@ -383,10 +342,10 @@ export function createStudioController(ctx) {
     } else {
       actorsBundle.group.visible = true
       actorsBundle.actors.forEach((a) => {
-        const cat = ACTOR_CATEGORY_MAP[a.id] ?? 'citizens'
+        const cat = ACTOR_CATEGORY_MAP[a.id] ?? a.id
         const vis = layers.actors[cat] !== false
         a.mesh.visible = vis
-        a.shadow.visible = vis
+        if (a.shadow) a.shadow.visible = vis
       })
     }
   }
@@ -698,7 +657,7 @@ export function createStudioController(ctx) {
     renderLayerList('overlayLayers', OVERLAY_DEFS, layers, (k, v) => { layers[k] = v })
     const counts = {}
     actorsBundle.actors.forEach((a) => {
-      const cat = ACTOR_CATEGORY_MAP[a.id] ?? 'citizens'
+      const cat = ACTOR_CATEGORY_MAP[a.id] ?? a.id
       counts[cat] = (counts[cat] ?? 0) + 1
     })
     renderLayerList(
@@ -707,7 +666,13 @@ export function createStudioController(ctx) {
       layers.actors,
       (k, v) => { layers.actors[k] = v }
     )
-    renderLayerList('sceneLayers', SCENE_LAYER_DEFS, layers, (k, v) => { layers[k] = v })
+    if (!actorsBundle.actors.length) $('actorLayers').textContent = '待制作'
+    const visibleLayers = SCENE_LAYER_DEFS.filter(({key}) => {
+      if (key === 'outside') return sceneBundle.refs?.outsideGroup
+      if (key === 'dust') return sceneBundle.refs?.dustPoints
+      return ctx.hasAnimation
+    })
+    renderLayerList('sceneLayers', visibleLayers, layers, (k, v) => { layers[k] = v })
   }
 
   function renderFxToggleList() {
@@ -787,7 +752,7 @@ export function createStudioController(ctx) {
   function updateActorTelemetry() {
     const host = $('actorTelemetry')
     if (!host || host.closest('.panel-body')?.hidden) return
-    const keyIds = ['hero', 'infected', 'guard_a', 'guard_b']
+    const keyIds = actorsBundle.actors.slice(0, 6).map(a => a.id)
     host.innerHTML = keyIds.map((id) => {
       const a = actorsBundle.byId[id]
       if (!a) return ''
@@ -800,8 +765,7 @@ export function createStudioController(ctx) {
   const TRACK_DEFS = [
     { key: 'shots', label: '导演镜头', color: '#5ee0d4' },
     { key: 'keyframes', label: '关键帧', color: '#ffe680' },
-    { key: 'hero', label: '男主动作', color: '#f5a65b' },
-    { key: 'infected', label: '感染者', color: '#68e89e' },
+    ...tracks,
     { key: 'fx', label: '特效触发', color: '#ff7d66' },
     { key: 'subtitles', label: '内心独白', color: '#9d8cff' },
     { key: 'audio', label: '音频包络', color: '#60a5fa' }
@@ -880,6 +844,7 @@ export function createStudioController(ctx) {
     try {
       if (!cachedWave) {
         const pcm = getPcm()
+        if (!pcm) return
         const bins = 360
         cachedWave = new Float32Array(bins)
         const step = Math.floor(pcm.length / bins)
@@ -1051,10 +1016,10 @@ export function createStudioController(ctx) {
     })
     lanesHost.appendChild(kfLane)
 
-    // Track 3 & 4: Action beats (Hero & Infected)
-    for (const trKey of ['hero', 'infected']) {
+    // 每集可以传入独立的动作轨道，缺省显示剧情段落。
+    for (const [index, { key: trKey }] of tracks.entries()) {
       const lane = document.createElement('div')
-      lane.className = `tl-lane${trKey === 'infected' ? ' even' : ''}`
+      lane.className = `tl-lane${index % 2 ? ' even' : ''}`
       DEFAULT_ACTION_BEATS.filter((b) => b.track === trKey).forEach((b) => {
         const clip = document.createElement('div')
         clip.className = `tl-clip${trackVisible[trKey] ? '' : ' disabled'}`
@@ -1441,7 +1406,24 @@ export function createStudioController(ctx) {
       drawGuidesOverlay(false)
     }
 
-    // Camera presets
+    const views = config.views ?? sceneBundle.views ?? [
+      { label: '默认视角', ...sceneBundle.defaultCamera },
+      { label: '俯视', position: [0, 8, .1], target: [0, 0, 0] }
+    ]
+    const presets = new Map()
+    function addPreset(id, label) {
+      const button = document.createElement('button')
+      button.className = 'btn'
+      button.dataset.preset = id
+      button.textContent = label
+      $('camPresets').append(button)
+    }
+    if (ctx.hasAnimation) addPreset('director', '导演机位')
+    views.forEach((view, i) => {
+      const id = view.id ?? String(i)
+      presets.set(id, view)
+      addPreset(id, view.label)
+    })
     $('camPresets').querySelectorAll('button').forEach((btn) => {
       btn.onclick = () => {
         const key = btn.dataset.preset
@@ -1450,17 +1432,18 @@ export function createStudioController(ctx) {
           requestRedraw()
           return
         }
-        const pr = CAM_PRESETS[key]
+        const pr = presets.get(key)
         if (pr) {
-          setFreeCam(true)
-          setOrbitPose(pr.pos, pr.tgt)
+          if (['animation', 'final'].includes(getState().stage)) setFreeCam(true)
+          setOrbitPose(pr.position, pr.target)
+          markUiDirty()
           toast(`已切换至「${btn.textContent}」观察视角`)
           requestRedraw()
         }
       }
     })
     $('resetViewBtn').onclick = () => {
-      if (getState().freeCam) setOrbitPose(sceneBundle.defaultCamera.position, sceneBundle.defaultCamera.target)
+      if (getState().freeCam || !['animation', 'final'].includes(getState().stage)) setOrbitPose(sceneBundle.defaultCamera.position, sceneBundle.defaultCamera.target)
       else setFrame(getState().frame)
       requestRedraw()
     }
@@ -1955,13 +1938,13 @@ export function createStudioController(ctx) {
     $('prevShotBtn').onclick = () => {
       setPlaying(false)
       const f = getState().frame
-      const prev = [...data.shots].reverse().find((s) => s.start < f - 1)
+      const prev = [...(ctx.hasAnimation ? data.shots : timeline.segments)].reverse().find((s) => s.start < f - 1)
       setFrame(prev ? prev.start : 0)
     }
     $('nextShotBtn').onclick = () => {
       setPlaying(false)
       const f = getState().frame
-      const next = data.shots.find((s) => s.start > f)
+      const next = (ctx.hasAnimation ? data.shots : timeline.segments).find((s) => s.start > f)
       if (next) setFrame(next.start)
     }
 
@@ -2002,7 +1985,7 @@ export function createStudioController(ctx) {
     $('downloadJsonBtn').onclick = () => {
       const blob = new Blob([$('exportJsonText').value], { type: 'application/json' })
       const a = document.createElement('a')
-      a.download = 'afterfall-ep01-motion.json'
+      a.download = filePrefix + '-motion.json'
       a.href = URL.createObjectURL(blob)
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 20000)
@@ -2088,6 +2071,11 @@ export function createStudioController(ctx) {
     if (isExporting) return
 
     const ev = evaluateDirectorCamera(frame, data.shots)
+    const inspecting = !['animation', 'final'].includes(getState().stage) || getState().freeCam
+    if (inspecting) {
+      $('vpPos').textContent = getOrbitPose().pos.map(n => n.toFixed(2)).join(', ')
+      $('hudMode').textContent = '自由视角'
+    }
     if (!uiDirty && frame === lastUiFrame && getState().freeCam === lastUiFreeCam) return
     uiDirty = false
     lastUiFrame = frame
@@ -2097,14 +2085,15 @@ export function createStudioController(ctx) {
     const spd = sample ? sample.posSpeed : 0
 
     // Telemetry updates
-    const shotName = ev.shot?.label ?? '空档（保持机位）'
+    const shotName = ev.shot?.label ?? (ctx.hasAnimation ? '空档（保持机位）' :
+      timeline.segments?.find(s => s.start <= frame && s.end >= frame)?.label ?? '场景审阅')
     $('vpShot').textContent = shotName
     $('activeShotPill').textContent = shotName
-    if (!camDirty) $('vpPos').textContent = `${ev.pos[0].toFixed(2)}, ${ev.pos[1].toFixed(2)}, ${ev.pos[2].toFixed(2)}`
+    if (!camDirty && !inspecting) $('vpPos').textContent = `${ev.pos[0].toFixed(2)}, ${ev.pos[1].toFixed(2)}, ${ev.pos[2].toFixed(2)}`
     $('vpSpeed').textContent = `${spd.toFixed(2)} m/s`
     $('vpFov').textContent = `${Math.round(ev.fov)}°`
     $('hudEase').textContent = ev.shot?.easing ?? 'smooth'
-    $('hudMode').textContent = getState().freeCam ? '自由视角（观察运镜轨）' : camDirty ? '导演镜头（已手动微调）' : '导演镜头（可拖动/WASD）'
+    if (!inspecting) $('hudMode').textContent = getState().freeCam ? '自由视角（观察运镜轨）' : camDirty ? '导演镜头（已手动微调）' : '导演镜头（可拖动/WASD）'
     $('frameInfo').textContent = `${fmtTc(frame)} · F ${String(frame).padStart(3, '0')}/${timeline.durationFrames - 1}`
 
     updatePlayhead(frame)
@@ -2130,6 +2119,16 @@ export function createStudioController(ctx) {
     return data.shots
   }
 
+  document.querySelector('.tl-ruler-corner').textContent = 'TRACKS · ' + timeline.fps + 'fps'
+  for (const id of ['shotStartIn','subStartIn']) $(id).max = timeline.durationFrames - 2
+  for (const id of ['shotEndIn','subEndIn']) $(id).max = timeline.durationFrames - 1
+  if (!ctx.hasAnimation) {
+    for (const id of ['playBtn','loopBtn','speedSelect','splitShotBtn','mergeShotBtn','autoSyncCamBtn','togglePathBtn']) $(id).disabled = true
+    document.querySelectorAll('#itabCurves input, #itabCurves button, #itabCurves select').forEach(el => el.disabled = true)
+    for (const [id, dir] of [['prevShotBtn', -1], ['nextShotBtn', 1]]) {
+      $(id).title = dir < 0 ? '上一段' : '下一段'
+    }
+  }
   // Initialize!
   populateEasingOptions()
   rebuildCurveCache()

@@ -77,19 +77,13 @@ export function buildScene(scene) {
   backWall.receiveShadow = true
   scene.add(backWall)
 
-  // 基础照明（Step 5 的 atmosphere.js 会在此基础上进一步强化氛围）
-  const hemi = new THREE.HemisphereLight('#fff0df', '#5a5f94', 1.25)
-  const key = new THREE.DirectionalLight('#ffdfc0', 1.8)
-  key.position.set(-4, 7, 5)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  const rim = new THREE.DirectionalLight('#a8d8ff', 0.8)
-  rim.position.set(3, 3, -5)
-  scene.add(hemi, key, rim)
-
   return {
     floor,
-    lights: { hemi, key, rim },
+    lightSpecs: [
+      { id: 'sky', type: 'sky', name: '天光', enabled: true, color: '#fff0df', groundColor: '#5a5f94', intensity: 1.25 },
+      { id: 'key', type: 'directional', name: '主光', enabled: true, color: '#ffdfc0', pos: [-4,7,5], target: [0,0,0], intensity: 1.8, castShadow: true },
+      { id: 'rim', type: 'directional', name: '轮廓光', enabled: true, color: '#a8d8ff', pos: [3,3,-5], target: [0,0,0], intensity: .8 }
+    ],
     sky,
     defaultCamera: { position: [0, 1.8, 5.2], target: [0, 1.0, 0] }
   }

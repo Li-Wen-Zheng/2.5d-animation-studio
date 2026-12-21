@@ -8,24 +8,14 @@ import * as THREE from 'three'
 export function applyAtmosphere(scene, renderer, sceneBundle, enabled) {
   if (!enabled) {
     scene.fog = null
-    renderer.toneMapping = THREE.NoToneMapping
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.0
-    if (sceneBundle?.lights) {
-      sceneBundle.lights.hemi.intensity = 1.25
-      sceneBundle.lights.key.intensity = 1.8
-      sceneBundle.lights.rim.intensity = 0.8
-    }
     return
   }
 
   scene.fog = new THREE.FogExp2('#4b3d5c', 0.045)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
-  if (sceneBundle?.lights) {
-    sceneBundle.lights.hemi.intensity = 1.05
-    sceneBundle.lights.key.intensity = 2.15
-    sceneBundle.lights.rim.intensity = 1.25
-  }
 }
 
 export function drawAtmosphereOverlay(ctx, width, height) {

@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Remotion + Three.js 3D 运镜与速率曲线实验室</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f6f6f7;
+      color: #18181b;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    /* 浅灰简约滑块 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e4e4e7;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #27272a;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+      background: #18181b;
+    }
+    .panel-surface {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .btn-gray {
+      background: #f1f1f3;
+      border: 1px solid #e4e4e7;
+      color: #27272a;
+      transition: all 0.15s ease;
+    }
+    .btn-gray:hover {
+      background: #e7e7ea;
+      border-color: #d4d4d8;
+      color: #09090b;
+    }
+    .btn-preset {
+      transition: all 0.15s ease;
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      color: #3f3f46;
+    }
+    .btn-preset:hover {
+      background: #eaecef;
+      border-color: #d4d4d8;
+      color: #18181b;
+    }
+    .btn-preset.active {
+      background: #eff6ff;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.18);
+    }
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      background: #f1f1f3;
+      border: 1px solid #d4d4d8;
+      color: #3f3f46;
+    }
+    #curve-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+    #three-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="border-b border-zinc-200 bg-white/95 backdrop-blur-md sticky top-0 z-30">
+    <div class="w-full px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-300 flex items-center justify-center text-zinc-800 font-semibold text-xs shrink-0">镜头</div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold text-zinc-900 truncate">Remotion + Three.js 运镜与速率曲线实验室</h1>
+          <p class="text-[11px] text-zinc-500 truncate">自由拖拽贝塞尔曲线 · 切换经典速度斜坡 · 实时对比第一视角与导演轨道</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex items-center gap-2.5 text-[11px] text-zinc-500 mr-2">
+          <span><kbd class="kbd-chip">Space</kbd> 播放/暂停</span>
+          <span><kbd class="kbd-chip">S</kbd> 从头开始</span>
+          <span><kbd class="kbd-chip">←</kbd><kbd class="kbd-chip">→</kbd> 逐帧</span>
+          <span><kbd class="kbd-chip">V</kbd> 切视角</span>
+        </div>
+        <button id="btn-reset-all" type="button" class="btn-gray px-3 py-1.5 rounded-lg text-xs font-medium">
+          重置全部参数
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <main class="flex-1 min-h-0 w-full p-2.5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(290px,0.9fr)_minmax(240px,0.72fr)] gap-2.5 items-stretch">
+
+    <!-- 左侧：3D 实时渲染视口 + 时间轴控制 -->
+    <section class="flex flex-col gap-2.5 min-w-0 min-h-0 lg:h-full">
+
+      <!-- 镜头预设条 + 视角切换 -->
+      <div class="panel-surface rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5" id="shot-presets" role="group" aria-label="运镜路径预设">
+          <button type="button" data-shot="corridor" class="btn-preset active px-2.5 py-1.5 rounded-lg text-xs font-medium">极速穿越门廊</button>
+          <button type="button" data-shot="orbitPush" class="btn-preset px-2.5 py-1.5 rounded-lg text-xs font-medium">推拉环绕</button>
+          <button type="button" data-shot="crane" class="btn-preset px-2.5 py-1.5 rounded-lg text-xs font-medium">摇臂拉升</button>
+          <button type="button" data-shot="dollyZoom" class="btn-preset px-2.5 py-1.5 rounded-lg text-xs font-medium">希区柯克变焦</button>
+          <button type="button" data-shot="whipPan" class="btn-preset px-2.5 py-1.5 rounded-lg text-xs font-medium">甩镜急切</button>
+          <button type="button" data-shot="heroArc" class="btn-preset px-2.5 py-1.5 rounded-lg text-xs font-medium">英雄慢放环拍</button>
+        </div>
+
+        <div class="inline-flex rounded-lg bg-zinc-100 p-0.5 border border-zinc-200 shrink-0" role="group" aria-label="视角切换">
+          <button id="tab-pov" type="button" class="px-3 py-1 rounded-md text-xs font-semibold bg-zinc-800 text-white shadow-sm transition">第一视角（成片）</button>
+          <button id="tab-overview" type="button" class="px-3 py-1 rounded-md text-xs font-medium text-zinc-600 hover:text-zinc-900 transition">导演视角（看轨道）</button>
+        </div>
+      </div>
+
+      <!-- 3D 渲染画布容器（干净浅灰白纸工作室舞台） -->
+      <div class="relative rounded-xl overflow-hidden border border-zinc-200 bg-[#f2f0f0] shadow-sm flex-1 min-h-[300px] lg:min-h-0">
+        <div id="three-container" class="w-full h-full cursor-pointer" title="点击画面播放/暂停"></div>
+
+        <!-- 左上角实时遥测 HUD（全部标注中文意思） -->
+        <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
+          <span class="px-2.5 py-1 rounded-md text-[11px] bg-white/90 backdrop-blur-sm border border-zinc-200 text-zinc-700 shadow-sm">
+            帧号 <span class="text-zinc-400 font-mono text-[10px]">FRAME</span> <strong id="hud-frame" class="font-mono text-zinc-950 ml-0.5">000</strong><span class="font-mono text-zinc-400">/150</span>
+          </span>
+          <span class="px-2.5 py-1 rounded-md text-[11px] bg-white/90 backdrop-blur-sm border border-amber-300/80 text-amber-800 shadow-sm">
+            速率 <span class="text-amber-600/80 font-mono text-[10px]">SPEED</span> <strong id="hud-speed" class="font-mono text-amber-950 ml-0.5">1.0×</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md text-[11px] bg-white/90 backdrop-blur-sm border border-rose-300/80 text-rose-800 shadow-sm">
+            侧倾 <span class="text-rose-500/80 font-mono text-[10px]">ROLL</span> <strong id="hud-roll" class="font-mono text-rose-950 ml-0.5">0.0°</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md text-[11px] bg-white/90 backdrop-blur-sm border border-emerald-300/80 text-emerald-800 shadow-sm">
+            视场角 <span class="text-emerald-600/80 font-mono text-[10px]">FOV</span> <strong id="hud-fov" class="font-mono text-emerald-950 ml-0.5">46°</strong>
+          </span>
+        </div>
+
+        <!-- 右上角：导演视角复位按钮 -->
+        <button id="btn-reset-overview" type="button" class="hidden absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-medium bg-white/90 hover:bg-zinc-100 text-zinc-800 border border-zinc-300 shadow-sm transition">
+          复位导演视角
+        </button>
+
+        <!-- 右下角操作提示（导演视角显示） -->
+        <div id="overview-hint" class="hidden absolute bottom-3 right-3 px-2.5 py-1 rounded-md text-[11px] bg-white/90 backdrop-blur-sm border border-zinc-200 text-zinc-600 pointer-events-none shadow-sm">
+          左键拖拽旋转 · 滚轮缩放 · 蓝线=机位轨 · 绿线=注视点轨
+        </div>
+
+        <!-- 画面底部镜头说明条 -->
+        <div class="absolute bottom-3 left-3 max-w-[70%] px-2.5 py-1 rounded-md text-xs bg-white/90 backdrop-blur-sm border border-zinc-200 text-zinc-700 pointer-events-none truncate shadow-sm" id="shot-desc">
+          极速穿越门廊：穿过 11 道拱门急转 S 弯，冲向终点核心雕塑
+        </div>
+      </div>
+
+      <!-- Remotion 帧时间轴播放条 -->
+      <div class="panel-surface rounded-xl p-3 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="btn-play" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-zinc-900 text-white transition min-w-[76px]">
+              暂停
+            </button>
+            <button id="btn-replay" type="button" title="快捷键 S：从第 0 帧开始播放" class="btn-gray px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
+              <span>重播</span>
+              <kbd class="kbd-chip">S</kbd>
+            </button>
+            <span class="text-xs text-zinc-500 font-mono ml-1" id="time-readout">0.00s / 5.00s (30帧/秒)</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-zinc-500">播放倍速</span>
+            <button type="button" data-rate="0.5" class="rate-btn btn-gray px-2 py-1 rounded-md text-xs">0.5×</button>
+            <button type="button" data-rate="1" class="rate-btn px-2 py-1 rounded-md text-xs bg-zinc-800 border border-zinc-800 text-white transition">1.0×</button>
+            <button type="button" data-rate="1.5" class="rate-btn btn-gray px-2 py-1 rounded-md text-xs">1.5×</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button id="btn-step-prev" type="button" title="上一帧 (←)" class="btn-gray px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0">-1帧</button>
+          <input id="slider-frame" type="range" min="0" max="150" step="0.5" value="0" class="w-full" aria-label="Remotion 当前帧" />
+          <button id="btn-step-next" type="button" title="下一帧 (→)" class="btn-gray px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0">+1帧</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：速率曲线编辑器 + 镜头高级质感控制 -->
+    <aside class="flex flex-col gap-2.5 min-w-0 min-h-0 lg:h-full lg:overflow-y-auto">
+
+      <!-- 经典速率曲线预设库 -->
+      <div class="panel-surface rounded-xl p-2.5 flex flex-col gap-2.5 lg:h-full">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-zinc-900">经典速率曲线预设</h2>
+            <p class="text-[11px] text-zinc-500">支持拖拽控制柄实时改曲线，双击画板可重置</p>
+          </div>
+          <button id="btn-reset-curve" type="button" class="btn-gray px-2.5 py-1 rounded-md text-xs shrink-0">
+            重置曲线
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5" id="curve-presets">
+          <button type="button" data-curve="speedRamp" class="btn-preset active text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">钟形变速 Speed Ramp</div>
+            <div class="text-[10px] opacity-75">慢 → 极速爆发 → 慢</div>
+          </button>
+          <button type="button" data-curve="smoothS" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">柔和 S 曲线</div>
+            <div class="text-[10px] opacity-75">经典缓入缓出</div>
+          </button>
+          <button type="button" data-curve="easeOutExpo" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">急进慢停 Ease-Out</div>
+            <div class="text-[10px] opacity-75">硬切落幅神曲线</div>
+          </button>
+          <button type="button" data-curve="easeInExpo" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">慢起急切 Ease-In</div>
+            <div class="text-[10px] opacity-75">蓄力加速接甩镜</div>
+          </button>
+          <button type="button" data-curve="uHero" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">U 形英雄时刻</div>
+            <div class="text-[10px] opacity-75">快 → 中段子弹时间 → 快</div>
+          </button>
+          <button type="button" data-curve="backOvershoot" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">蓄力回弹 Back</div>
+            <div class="text-[10px] opacity-75">后撤预备 + 过冲回拉</div>
+          </button>
+          <button type="button" data-curve="cinemaGlide" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">电影丝滑滑行</div>
+            <div class="text-[10px] opacity-75">长尾柔刹（五次方缓出）</div>
+          </button>
+          <button type="button" data-curve="linear" class="btn-preset text-left px-2 py-1.5 rounded-lg">
+            <div class="text-xs font-medium">纯匀速 Linear</div>
+            <div class="text-[10px] opacity-75">无变速对照基准</div>
+          </button>
+        </div>
+
+        <!-- 交互式双图曲线画板（位置曲线 + 派生速度曲线） -->
+        <div class="relative rounded-xl bg-zinc-50 border border-zinc-200 p-2.5 flex-1 min-h-0 flex flex-col">
+          <div class="flex items-center justify-between text-[11px] mb-1.5 px-1">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1 text-blue-700 font-medium"><span class="w-2.5 h-0.5 bg-blue-600 inline-block"></span>位置进度</span>
+              <span class="flex items-center gap-1 text-amber-700 font-medium"><span class="w-2.5 h-0.5 bg-amber-500 inline-block"></span>瞬时速度</span>
+            </div>
+            <span id="curve-mode-badge" class="text-zinc-500 text-[11px]">贝塞尔（可拖拽）</span>
+          </div>
+          <canvas id="curve-canvas" class="w-full flex-1 min-h-[200px] rounded-lg bg-white border border-zinc-200/80"></canvas>
+
+          <!-- 贝塞尔数值微调滑块 -->
+          <div id="bezier-sliders" class="grid grid-cols-2 gap-x-3 gap-y-2 mt-2.5 pt-2.5 border-t border-zinc-200">
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-600 mb-1"><span>起幅时间 P1.x</span><span id="val-x1" class="font-mono text-blue-600 font-medium">0.86</span></div>
+              <input id="in-x1" type="range" min="0" max="1" step="0.01" value="0.86" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-600 mb-1"><span>起幅蓄力 P1.y</span><span id="val-y1" class="font-mono text-blue-600 font-medium">0.00</span></div>
+              <input id="in-y1" type="range" min="-0.6" max="1.6" step="0.01" value="0.00" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-600 mb-1"><span>落幅时间 P2.x</span><span id="val-x2" class="font-mono text-rose-600 font-medium">0.14</span></div>
+              <input id="in-x2" type="range" min="0" max="1" step="0.01" value="0.14" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-600 mb-1"><span>落幅回弹 P2.y</span><span id="val-y2" class="font-mono text-rose-600 font-medium">1.00</span></div>
+              <input id="in-y2" type="range" min="-0.6" max="1.6" step="0.01" value="1.00" class="w-full" />
+            </div>
+          </div>
+
+          <!-- U 形英雄时刻专属参数条 -->
+          <div id="u-curve-sliders" class="hidden grid-cols-1 gap-2 mt-2.5 pt-2.5 border-t border-zinc-200">
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-600 mb-1">
+                <span>中段慢动作强度（子弹时间定格程度）</span>
+                <span id="val-u-hold" class="font-mono text-amber-700 font-medium">82%</span>
+              </div>
+              <input id="in-u-hold" type="range" min="0.2" max="0.95" step="0.01" value="0.82" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- 第三列：电影级镜头质感调校 + 代码导出 -->
+    <aside class="flex flex-col gap-2.5 min-w-0 min-h-0 lg:h-full lg:overflow-y-auto">
+
+      <!-- 高级运镜质感参数 -->
+      <div class="panel-surface rounded-xl p-3.5 flex flex-col gap-3">
+        <h2 class="text-sm font-semibold text-zinc-900">电影级镜头质感调校</h2>
+
+        <div class="space-y-2.5">
+          <div>
+            <div class="flex justify-between text-xs text-zinc-700 mb-1">
+              <span>弯道压弯侧倾（过弯倾斜角度）</span>
+              <span id="val-roll-gain" class="font-mono text-zinc-900 font-medium">16°</span>
+            </div>
+            <input id="in-roll-gain" type="range" min="0" max="28" step="1" value="16" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-zinc-700 mb-1">
+              <span>高速急停冲击震动（刹停抖动）</span>
+              <span id="val-shake" class="font-mono text-rose-600 font-medium">70%</span>
+            </div>
+            <input id="in-shake" type="range" min="0" max="100" step="5" value="70" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-zinc-700 mb-1">
+              <span>速度感视场角拉伸（冲刺变宽）</span>
+              <span id="val-fov-punch" class="font-mono text-emerald-700 font-medium">+20°</span>
+            </div>
+            <input id="in-fov-punch" type="range" min="0" max="32" step="1" value="20" class="w-full" />
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <label class="inline-flex items-center gap-1.5 text-xs text-zinc-700 cursor-pointer bg-zinc-100 border border-zinc-200 px-2.5 py-1.5 rounded-lg hover:bg-zinc-200/70 transition">
+              <input id="chk-breath" type="checkbox" checked class="accent-zinc-800" />
+              <span>手持微呼吸感</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-zinc-700 cursor-pointer bg-zinc-100 border border-zinc-200 px-2.5 py-1.5 rounded-lg hover:bg-zinc-200/70 transition">
+              <input id="chk-toon" type="checkbox" checked class="accent-zinc-800" />
+              <span>赛璐璐三阶着色</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Remotion 代码即时导出 -->
+      <div class="panel-surface rounded-xl p-3 flex flex-col gap-2 flex-1 min-h-0">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-zinc-800">Remotion 缓动代码（可直接复制）</span>
+          <button id="btn-copy-code" type="button" class="btn-gray px-2.5 py-1 rounded-md text-[11px] font-medium">
+            复制代码
+          </button>
+        </div>
+        <pre id="code-export" class="text-[11px] font-mono bg-zinc-50 border border-zinc-200 rounded-lg p-2.5 text-zinc-800 whitespace-pre-wrap break-words leading-relaxed"></pre>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-xs font-medium bg-zinc-900 text-white shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    已复制到剪贴板
+  </div>
+
+  <script>
+  (() => {
+    // =========================================================
+    // 1. 状态与经典预设数据
+    // =========================================================
+    const TOTAL_FRAMES = 150;
+    const FPS = 30;
+
+    const CURVE_PRESETS = {
+      speedRamp:     { type: 'bezier', p: [0.86, 0.00, 0.14, 1.00], label: '钟形变速 Speed Ramp' },
+      smoothS:       { type: 'bezier', p: [0.45, 0.00, 0.55, 1.00], label: '柔和 S 曲线' },
+      easeOutExpo:   { type: 'bezier', p: [0.16, 1.00, 0.30, 1.00], label: '急进慢停 Ease-Out' },
+      easeInExpo:    { type: 'bezier', p: [0.70, 0.00, 0.84, 0.00], label: '慢起急切 Ease-In' },
+      uHero:         { type: 'uCurve', hold: 0.82,                  label: 'U 形英雄时刻' },
+      backOvershoot: { type: 'bezier', p: [0.68, -0.45, 0.27, 1.45], label: '蓄力回弹 Back' },
+      cinemaGlide:   { type: 'bezier', p: [0.22, 1.00, 0.36, 1.00], label: '电影丝滑滑行' },
+      linear:        { type: 'bezier', p: [0.00, 0.00, 1.00, 1.00], label: '纯匀速 Linear' }
+    };
+
+    const SHOT_PRESETS = {
+      corridor: {
+        desc: '极速穿越门廊：穿过 11 道建筑拱门急转 S 弯，冲向终点核心雕塑',
+        posPts: [
+          new THREE.Vector3(-1.8, 1.35, 10.5),
+          new THREE.Vector3(-2.6, 1.45, 5.0),
+          new THREE.Vector3(2.4, 1.65, -0.8),
+          new THREE.Vector3(-1.6, 1.35, -6.8),
+          new THREE.Vector3(1.1, 1.5, -11.4),
+          new THREE.Vector3(0.4, 1.55, -12.6)
+        ],
+        targetPts: [
+          new THREE.Vector3(-1.2, 1.4, 3.0),
+          new THREE.Vector3(1.4, 1.5, -4.0),
+          new THREE.Vector3(-0.6, 1.5, -11.0),
+          new THREE.Vector3(0, 1.65, -15.5),
+          new THREE.Vector3(0, 1.65, -15.5)
+        ],
+        fovStart: 46,
+        fovEnd: 32
+      },
+      orbitPush: {
+        desc: '推拉环绕：机位从侧后方大弧度绕行并推进至中近景特写',
+        posPts: [
+          new THREE.Vector3(-6.0, 2.8, -10.5),
+          new THREE.Vector3(-4.2, 2.1, -18.5),
+          new THREE.Vector3(3.2, 1.8, -19.2),
+          new THREE.Vector3(2.5, 1.65, -13.2)
+        ],
+        targetPts: [
+          new THREE.Vector3(0, 1.4, -15.5),
+          new THREE.Vector3(0, 1.65, -15.5)
+        ],
+        fovStart: 50,
+        fovEnd: 30
+      },
+      crane: {
+        desc: '摇臂拉升：低机位贴地仰拍起幅，大跨度拉升俯瞰整个走廊与雕塑',
+        posPts: [
+          new THREE.Vector3(-1.5, 0.45, -11.8),
+          new THREE.Vector3(-0.6, 2.2, -10.8),
+          new THREE.Vector3(2.4, 5.2, -9.2),
+          new THREE.Vector3(4.6, 6.8, -7.8)
+        ],
+        targetPts: [
+          new THREE.Vector3(0, 1.9, -15.5),
+          new THREE.Vector3(0, 1.4, -15.5),
+          new THREE.Vector3(0, 0.9, -14.8)
+        ],
+        fovStart: 44,
+        fovEnd: 38
+      },
+      dollyZoom: {
+        desc: '希区柯克滑动变焦：机位直线后撤同时收窄视场角，主体不变背景剧烈逼近',
+        posPts: [
+          new THREE.Vector3(0, 1.65, -12.4),
+          new THREE.Vector3(0, 1.65, -9.2),
+          new THREE.Vector3(0, 1.65, -5.6)
+        ],
+        targetPts: [
+          new THREE.Vector3(0, 1.65, -15.5),
+          new THREE.Vector3(0, 1.65, -15.5)
+        ],
+        fovStart: 64,
+        fovEnd: 24
+      },
+      whipPan: {
+        desc: '甩镜急切：机位贴近右侧门柱高速横甩 130° 锁定主角，搭配高速曲线极爽',
+        posPts: [
+          new THREE.Vector3(3.8, 1.7, -12.0),
+          new THREE.Vector3(2.4, 1.65, -12.2),
+          new THREE.Vector3(0.6, 1.6, -12.5)
+        ],
+        targetPts: [
+          new THREE.Vector3(7.5, 1.8, -10.5),
+          new THREE.Vector3(3.5, 1.7, -14.2),
+          new THREE.Vector3(0, 1.65, -15.5)
+        ],
+        fovStart: 54,
+        fovEnd: 34
+      },
+      heroArc: {
+        desc: '英雄慢放环拍：围绕核心雕塑 180° 贴身扫掠，配合 U 形曲线效果最佳',
+        posPts: [
+          new THREE.Vector3(-4.2, 1.3, -14.0),
+          new THREE.Vector3(-2.6, 1.6, -12.2),
+          new THREE.Vector3(0.0, 1.7, -12.0),
+          new THREE.Vector3(2.6, 1.6, -12.2),
+          new THREE.Vector3(4.2, 1.3, -14.0)
+        ],
+        targetPts: [
+          new THREE.Vector3(0, 1.65, -15.5),
+          new THREE.Vector3(0, 1.65, -15.5)
+        ],
+        fovStart: 42,
+        fovEnd: 42
+      }
+    };
+
+    const state = {
+      shot: 'corridor',
+      view: 'pov',
+      playing: true,
+      playRate: 1.0,
+      frame: 0,
+      curvePreset: 'speedRamp',
+      curveType: 'bezier',
+      bezier: [0.86, 0.00, 0.14, 1.00],
+      uHold: 0.82,
+      rollGainDeg: 16,
+      shakePct: 70,
+      fovPunchDeg: 20,
+      breathOn: true,
+      toonOn: true
+    };
+
+    // =========================================================
+    // 2. 精确三阶贝塞尔 & U 形曲线求解器
+    // =========================================================
+    function cubicBezierAxis(t, p1, p2) {
+      const inv = 1 - t;
+      return 3 * inv * inv * t * p1 + 3 * inv * t * t * p2 + t * t * t;
+    }
+
+    function cubicBezierDeriv(t, p1, p2) {
+      const inv = 1 - t;
+      return 3 * inv * inv * p1 + 6 * inv * t * (p2 - p1) + 3 * t * t * (1 - p2);
+    }
+
+    function solveCubicBezierY(x, x1, y1, x2, y2) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      if (x1 === y1 && x2 === y2) return x;
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const curX = cubicBezierAxis(t, x1, x2) - x;
+        const dX = cubicBezierDeriv(t, x1, x2);
+        if (Math.abs(curX) < 1e-5) break;
+        if (Math.abs(dX) < 1e-6) break;
+        t = Math.max(0, Math.min(1, t - curX / dX));
+      }
+      return cubicBezierAxis(t, y1, y2);
+    }
+
+    function solveUCurve(x, holdStrength) {
+      const c = 2 * x - 1;
+      const cubic = c * c * c;
+      const blended = holdStrength * cubic + (1 - holdStrength) * c;
+      return 0.5 * (blended + 1);
+    }
+
+    function evalCurve(x) {
+      const clamped = Math.max(0, Math.min(1, x));
+      if (state.curveType === 'uCurve') {
+        return solveUCurve(clamped, state.uHold);
+      }
+      const [x1, y1, x2, y2] = state.bezier;
+      return solveCubicBezierY(clamped, x1, y1, x2, y2);
+    }
+
+    function evalVelocity(x) {
+      const eps = 0.004;
+      const a = Math.max(0, x - eps);
+      const b = Math.min(1, x + eps);
+      return (evalCurve(b) - evalCurve(a)) / Math.max(1e-4, b - a);
+    }
+
+    // =========================================================
+    // 3. Three.js 3D 场景构建（干净明亮白纸建筑工作室风格）
+    // =========================================================
+    const threeContainer = document.getElementById('three-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.NoToneMapping;
+    threeContainer.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#f2f0f0');
+    scene.fog = new THREE.Fog('#f2f0f0', 22, 52);
+
+    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 120);
+
+    // 明亮柔和的工作室布光
+    const ambient = new THREE.AmbientLight('#ffffff', 0.78);
+    scene.add(ambient);
+    const keyLight = new THREE.DirectionalLight('#fff8eb', 1.15);
+    keyLight.position.set(8, 14, 10);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight('#dbeafe', 0.45);
+    fillLight.position.set(-10, 6, -20);
+    scene.add(fillLight);
+
+    // 地面建筑参考网格
+    const grid = new THREE.GridHelper(60, 40, 0x9ca3af, 0xd8d6d6);
+    grid.position.set(0, 0, -6);
+    grid.material.opacity = 0.75;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    // 赛璐璐 3 阶色带贴图
+    const rampBytes = new Uint8Array([85, 85, 85, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
+    const toonGrad = new THREE.DataTexture(rampBytes, 3, 1, THREE.RGBAFormat);
+    toonGrad.minFilter = THREE.NearestFilter;
+    toonGrad.magFilter = THREE.NearestFilter;
+    toonGrad.generateMipmaps = false;
+    toonGrad.needsUpdate = true;
+
+    // 11 道白模手绘线条拱门
+    const archMat = new THREE.MeshStandardMaterial({ color: '#e5e5e7', roughness: 0.85, metalness: 0.05 });
+    const archEdgeMat = new THREE.LineBasicMaterial({ color: '#52525b', transparent: true, opacity: 0.55 });
+    const stripBlueMat = new THREE.MeshBasicMaterial({ color: '#2563eb' });
+    const stripDarkMat = new THREE.MeshBasicMaterial({ color: '#3f3f46' });
+
+    const corridorBaseCurve = new THREE.CatmullRomCurve3(SHOT_PRESETS.corridor.posPts);
+    for (let i = 0; i < 11; i++) {
+      const u = 0.05 + (i / 10) * 0.78;
+      const pt = corridorBaseCurve.getPointAt(u);
+      const tan = corridorBaseCurve.getTangentAt(u);
+      const gate = new THREE.Group();
+      gate.position.set(pt.x, 0, pt.z);
+      gate.rotation.y = Math.atan2(tan.x, tan.z);
+
+      const span = 3.5;
+      const h = 3.3;
+      const colGeo = new THREE.BoxGeometry(0.24, h, 0.28);
+      for (const s of [-1, 1]) {
+        const col = new THREE.Mesh(colGeo, archMat);
+        col.position.set(s * span * 0.5, h * 0.5, 0);
+        col.add(new THREE.LineSegments(new THREE.EdgesGeometry(colGeo), archEdgeMat));
+        gate.add(col);
+      }
+      const lintelGeo = new THREE.BoxGeometry(span + 0.44, 0.24, 0.32);
+      const lintel = new THREE.Mesh(lintelGeo, archMat);
+      lintel.position.set(0, h + 0.12, 0);
+      lintel.add(new THREE.LineSegments(new THREE.EdgesGeometry(lintelGeo), archEdgeMat));
+      gate.add(lintel);
+
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(span * 0.58, 0.06, 0.08),
+        i % 3 === 0 ? stripBlueMat : stripDarkMat
+      );
+      strip.position.set(0, h - 0.03, 0);
+      gate.add(strip);
+      scene.add(gate);
+    }
+
+    // 终点参照远景立柱
+    const pillarGeo = new THREE.BoxGeometry(0.55, 4.6, 0.55);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#dcdce0', roughness: 0.9, metalness: 0.02 });
+    const bgPillars = [[-4.5, -20.5], [4.5, -20.5], [-2.2, -23.5], [2.2, -23.5], [0, -25.0]];
+    for (const [px, pz] of bgPillars) {
+      const p = new THREE.Mesh(pillarGeo, pillarMat);
+      p.position.set(px, 2.3, pz);
+      p.add(new THREE.LineSegments(new THREE.EdgesGeometry(pillarGeo), archEdgeMat));
+      scene.add(p);
+    }
+
+    // 主角雕塑（赛璐璐钴蓝 + 深墨线描边 + 暖金光环）
+    const heroAnchor = new THREE.Group();
+    heroAnchor.position.set(0, 0, -15.5);
+    scene.add(heroAnchor);
+
+    const plinthGeo = new THREE.CylinderGeometry(1.35, 1.6, 0.36, 36);
+    const plinth = new THREE.Mesh(
+      plinthGeo,
+      new THREE.MeshStandardMaterial({ color: '#d4d4d8', roughness: 0.85, metalness: 0.05 })
+    );
+    plinth.position.y = 0.18;
+    plinth.add(new THREE.LineSegments(new THREE.EdgesGeometry(plinthGeo, 24), archEdgeMat));
+    heroAnchor.add(plinth);
+
+    const knotGeo = new THREE.TorusKnotGeometry(0.76, 0.24, 140, 28);
+    const toonMat = new THREE.MeshToonMaterial({ color: '#3b82f6', gradientMap: toonGrad });
+    const stdMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.35, metalness: 0.45 });
+
+    const outlineMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        uColor: { value: new THREE.Color('#18181b') },
+        uThickness: { value: 0.028 }
+      },
+      vertexShader: `
+        uniform float uThickness;
+        void main() {
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uThickness, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        void main() { gl_FragColor = vec4(uColor, 1.0); }
+      `
+    });
+
+    const rimMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: new THREE.Color('#bae6fd') } },
+      vertexShader: `
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          float f = 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0);
+          float rim = smoothstep(0.45, 0.50, pow(f, 2.4));
+          gl_FragColor = vec4(uColor, rim * 0.72);
+        }
+      `
+    });
+
+    const heroGroup = new THREE.Group();
+    heroGroup.position.y = 1.65;
+    heroAnchor.add(heroGroup);
+
+    const heroMainMesh = new THREE.Mesh(knotGeo, toonMat);
+    const heroOutlineMesh = new THREE.Mesh(knotGeo, outlineMat);
+    const heroRimMesh = new THREE.Mesh(knotGeo, rimMat);
+    heroGroup.add(heroMainMesh, heroOutlineMesh, heroRimMesh);
+
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.42, 0.045, 16, 64),
+      new THREE.MeshBasicMaterial({ color: '#d97706' })
+    );
+    haloRing.position.y = 1.65;
+    heroAnchor.add(haloRing);
+
+    // 导演视角可视化元素
+    const directorGroup = new THREE.Group();
+    directorGroup.visible = false;
+    scene.add(directorGroup);
+
+    let posCurve = null;
+    let targetCurve = null;
+    let posTrackMesh = null;
+    let targetTrackMesh = null;
+    const keyDotGroup = new THREE.Group();
+    directorGroup.add(keyDotGroup);
+
+    const miniCamGroup = new THREE.Group();
+    directorGroup.add(miniCamGroup);
+
+    const camBodyMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.34, 0.64),
+      new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.5, metalness: 0.2 })
+    );
+    miniCamGroup.add(camBodyMesh);
+
+    const frustumMat = new THREE.LineBasicMaterial({ color: '#2563eb' });
+    const frustumLines = new THREE.LineSegments(new THREE.BufferGeometry(), frustumMat);
+    frustumLines.frustumCulled = false;
+    miniCamGroup.add(frustumLines);
+
+    const targetDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#16a34a' })
+    );
+    directorGroup.add(targetDot);
+
+    const sightLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineDashedMaterial({ color: '#52525b', dashSize: 0.35, gapSize: 0.25 })
+    );
+    sightLine.frustumCulled = false;
+    directorGroup.add(sightLine);
+
+    function updateMiniFrustum(fovDeg) {
+      const d = 1.7;
+      const hh = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5)) * d;
+      const hw = hh * 1.55;
+      const o = new THREE.Vector3(0, 0, 0.34);
+      const tl = new THREE.Vector3(-hw, hh, 0.34 + d);
+      const tr = new THREE.Vector3(hw, hh, 0.34 + d);
+      const br = new THREE.Vector3(hw, -hh, 0.34 + d);
+      const bl = new THREE.Vector3(-hw, -hh, 0.34 + d);
+      frustumLines.geometry.dispose();
+      frustumLines.geometry = new THREE.BufferGeometry().setFromPoints([
+        o, tl, o, tr, o, br, o, bl, tl, tr, tr, br, br, bl, bl, tl
+      ]);
+    }
+
+    function rebuildShotTrack() {
+      const cfg = SHOT_PRESETS[state.shot];
+      posCurve = new THREE.CatmullRomCurve3(cfg.posPts);
+      targetCurve = new THREE.CatmullRomCurve3(cfg.targetPts);
+
+      if (posTrackMesh) { posTrackMesh.geometry.dispose(); directorGroup.remove(posTrackMesh); }
+      if (targetTrackMesh) { targetTrackMesh.geometry.dispose(); directorGroup.remove(targetTrackMesh); }
+      while (keyDotGroup.children.length > 0) {
+        const c = keyDotGroup.children[0];
+        c.geometry.dispose();
+        keyDotGroup.remove(c);
+      }
+
+      posTrackMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(posCurve, 96, 0.055, 10, false),
+        new THREE.MeshBasicMaterial({ color: '#2563eb' })
+      );
+      directorGroup.add(posTrackMesh);
+
+      const tDist = cfg.targetPts[0].distanceTo(cfg.targetPts[cfg.targetPts.length - 1]);
+      if (tDist > 0.05) {
+        targetTrackMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(targetCurve, 40, 0.035, 8, false),
+          new THREE.MeshBasicMaterial({ color: '#16a34a' })
+        );
+        directorGroup.add(targetTrackMesh);
+      } else {
+        targetTrackMesh = null;
+      }
+
+      const dotMat = new THREE.MeshBasicMaterial({ color: '#e11d48' });
+      for (const p of cfg.posPts) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), dotMat);
+        dot.position.copy(p);
+        keyDotGroup.add(dot);
+      }
+
+      document.getElementById('shot-desc').textContent = cfg.desc;
+    }
+
+    // 导演视角 Orbit 控制
+    const DEFAULT_ORBIT = { yaw: 0.62, pitch: 0.42, dist: 24 };
+    const orbit = {
+      yaw: DEFAULT_ORBIT.yaw,
+      pitch: DEFAULT_ORBIT.pitch,
+      dist: DEFAULT_ORBIT.dist,
+      center: new THREE.Vector3(0, 1.5, -6.5),
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    function updateOverviewCamera() {
+      const cx = orbit.center.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist;
+      const cy = orbit.center.y + Math.sin(orbit.pitch) * orbit.dist;
+      const cz = orbit.center.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist;
+      camera.position.set(cx, cy, cz);
+      camera.fov = 45;
+      camera.updateProjectionMatrix();
+      camera.up.set(0, 1, 0);
+      camera.lookAt(orbit.center);
+    }
+
+    function resetOverviewCamera() {
+      orbit.yaw = DEFAULT_ORBIT.yaw;
+      orbit.pitch = DEFAULT_ORBIT.pitch;
+      orbit.dist = DEFAULT_ORBIT.dist;
+      if (state.view === 'overview') updateOverviewCamera();
+    }
+
+    let viewportDownX = 0;
+    let viewportDownY = 0;
+    let viewportMoved = false;
+
+    threeContainer.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      viewportDownX = e.clientX;
+      viewportDownY = e.clientY;
+      viewportMoved = false;
+      if (state.view === 'overview') {
+        orbit.dragging = true;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        threeContainer.setPointerCapture(e.pointerId);
+      }
+    });
+    threeContainer.addEventListener('pointermove', (e) => {
+      if (Math.hypot(e.clientX - viewportDownX, e.clientY - viewportDownY) > 5) {
+        viewportMoved = true;
+      }
+      if (!orbit.dragging || state.view !== 'overview') return;
+      const dx = e.clientX - orbit.lastX;
+      const dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      orbit.yaw -= dx * 0.007;
+      orbit.pitch = Math.max(0.08, Math.min(1.42, orbit.pitch + dy * 0.006));
+      updateOverviewCamera();
+    });
+    threeContainer.addEventListener('pointerup', (e) => {
+      orbit.dragging = false;
+      if (e.button === 0 && !viewportMoved) {
+        togglePlay();
+      }
+    });
+    threeContainer.addEventListener('wheel', (e) => {
+      if (state.view !== 'overview') return;
+      e.preventDefault();
+      orbit.dist = Math.max(8, Math.min(48, orbit.dist + e.deltaY * 0.02));
+      updateOverviewCamera();
+    }, { passive: false });
+
+    // =========================================================
+    // 4. 每一帧的确定性运镜解算
+    // =========================================================
+    const tmpMat = new THREE.Matrix4();
+    const tmpUp = new THREE.Vector3(0, 1, 0);
+
+    function sampleCurveClamped(curve, u) {
+      if (u < 0) {
+        const p0 = curve.getPointAt(0);
+        const tan0 = curve.getTangentAt(0);
+        return p0.clone().addScaledVector(tan0, u * 4.5);
+      }
+      if (u > 1) {
+        const p1 = curve.getPointAt(1);
+        const tan1 = curve.getTangentAt(1);
+        return p1.clone().addScaledVector(tan1, (u - 1) * 4.5);
+      }
+      return curve.getPointAt(u);
+    }
+
+    function applyFrame(frameNum) {
+      const f = Math.max(0, Math.min(TOTAL_FRAMES, frameNum));
+      const rawT = f / TOTAL_FRAMES;
+      const easedT = evalCurve(rawT);
+      const speedMul = evalVelocity(rawT);
+      const absSpeed = Math.abs(speedMul);
+
+      const cfg = SHOT_PRESETS[state.shot];
+      const pos = sampleCurveClamped(posCurve, easedT);
+      const tgt = sampleCurveClamped(targetCurve, Math.max(0, Math.min(1, easedT)));
+
+      // 1. 弯道压弯侧倾
+      let rollRad = 0;
+      if (state.rollGainDeg > 0) {
+        const tc = Math.max(0.02, Math.min(0.98, easedT));
+        const tanA = posCurve.getTangentAt(Math.max(0, tc - 0.025));
+        const tanB = posCurve.getTangentAt(Math.min(1, tc + 0.025));
+        const cross = tanA.x * tanB.z - tanA.z * tanB.x;
+        const maxRad = THREE.MathUtils.degToRad(state.rollGainDeg);
+        rollRad = Math.max(-maxRad, Math.min(maxRad, cross * 3.4 * Math.min(2.6, absSpeed) * (state.rollGainDeg / 16)));
+      }
+
+      // 2. 急停冲击震动
+      let shakeX = 0, shakeY = 0;
+      if (state.shakePct > 0) {
+        const prevSpeed = Math.abs(evalVelocity(Math.max(0, rawT - 0.04)));
+        const decel = Math.max(0, prevSpeed - absSpeed);
+        if (decel > 0.12) {
+          const amp = Math.min(0.16, decel * 0.055) * (state.shakePct / 100);
+          shakeX = Math.sin(f * 2.9) * amp;
+          shakeY = Math.cos(f * 2.3) * amp * 0.85;
+        }
+      }
+
+      // 3. 手持微呼吸感
+      const breathY = state.breathOn ? Math.sin(f * 0.09) * 0.035 : 0;
+      const finalPos = pos.clone().add(new THREE.Vector3(shakeX, shakeY + breathY, 0));
+
+      // 4. 动态速度感视场角 FOV
+      const baseFov = cfg.fovStart + (cfg.fovEnd - cfg.fovStart) * Math.max(0, Math.min(1, easedT));
+      const speedFovAdd = state.shot === 'dollyZoom'
+        ? 0
+        : Math.min(state.fovPunchDeg, Math.max(0, (absSpeed - 0.9) * (state.fovPunchDeg * 0.55)));
+      const fov = Math.max(18, Math.min(92, baseFov + speedFovAdd));
+
+      heroGroup.rotation.y = rawT * Math.PI * 2.2;
+      haloRing.rotation.x = 0.45 + rawT * Math.PI * 1.4;
+      haloRing.rotation.y = rawT * Math.PI * 0.9;
+
+      miniCamGroup.position.copy(finalPos);
+      miniCamGroup.up.set(0, 1, 0);
+      miniCamGroup.lookAt(tgt);
+      miniCamGroup.rotateZ(rollRad);
+      updateMiniFrustum(fov);
+
+      targetDot.position.copy(tgt);
+      sightLine.geometry.dispose();
+      sightLine.geometry = new THREE.BufferGeometry().setFromPoints([finalPos.clone(), tgt.clone()]);
+      sightLine.computeLineDistances();
+
+      if (state.view === 'pov') {
+        camera.position.copy(finalPos);
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        camera.up.set(0, 1, 0);
+        tmpMat.lookAt(finalPos, tgt, tmpUp);
+        camera.quaternion.setFromRotationMatrix(tmpMat);
+        if (Math.abs(rollRad) > 1e-4) {
+          camera.rotateZ(rollRad);
+        }
+      }
+
+      const rollDeg = THREE.MathUtils.radToDeg(rollRad);
+      document.getElementById('hud-frame').textContent = String(Math.round(f)).padStart(3, '0');
+      document.getElementById('hud-speed').textContent = `${absSpeed.toFixed(1)}×`;
+      document.getElementById('hud-roll').textContent = `${rollDeg >= 0 ? '+' : ''}${rollDeg.toFixed(1)}°`;
+      document.getElementById('hud-fov').textContent = `${fov.toFixed(0)}°`;
+      document.getElementById('time-readout').textContent = `${(f / FPS).toFixed(2)}s / ${(TOTAL_FRAMES / FPS).toFixed(2)}s (${FPS}帧/秒)`;
+      document.getElementById('slider-frame').value = f;
+    }
+
+    // =========================================================
+    // 5. 交互式 2D 贝塞尔 + 速度曲线编辑器（浅色纸感样式）
+    // =========================================================
+    const curveCanvas = document.getElementById('curve-canvas');
+    const cctx = curveCanvas.getContext('2d');
+    const PAD = { left: 32, right: 16, top: 24, bottom: 26 };
+    let draggingHandle = null;
+
+    function resizeCurveCanvas() {
+      const rect = curveCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      curveCanvas.width = Math.max(240, Math.floor(rect.width * dpr));
+      curveCanvas.height = Math.max(180, Math.floor(rect.height * dpr));
+      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawCurveEditor();
+    }
+
+    function graphBox() {
+      const rect = curveCanvas.getBoundingClientRect();
+      const w = rect.width || 300;
+      const h = rect.height || 175;
+      return { x: PAD.left, y: PAD.top, w: w - PAD.left - PAD.right, h: h - PAD.top - PAD.bottom, totalW: w, totalH: h };
+    }
+
+    function toCanvasXY(nx, ny, box) {
+      return { x: box.x + nx * box.w, y: box.y + (1 - ny) * box.h };
+    }
+
+    function fromCanvasXY(cx, cy, box) {
+      return {
+        nx: Math.max(0, Math.min(1, (cx - box.x) / box.w)),
+        ny: Math.max(-0.6, Math.min(1.6, 1 - (cy - box.y) / box.h))
+      };
+    }
+
+    function drawCurveEditor() {
+      const box = graphBox();
+      cctx.clearRect(0, 0, box.totalW, box.totalH);
+
+      // 浅色背景网格
+      cctx.strokeStyle = '#ececee';
+      cctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gx = box.x + (i / 4) * box.w;
+        const gy = box.y + (i / 4) * box.h;
+        cctx.beginPath(); cctx.moveTo(gx, box.y); cctx.lineTo(gx, box.y + box.h); cctx.stroke();
+        cctx.beginPath(); cctx.moveTo(box.x, gy); cctx.lineTo(box.x + box.w, gy); cctx.stroke();
+      }
+
+      // 坐标轴刻度文字
+      cctx.fillStyle = '#71717a';
+      cctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+      cctx.textAlign = 'right';
+      cctx.fillText('1.0', box.x - 6, box.y + 4);
+      cctx.fillText('0.0', box.x - 6, box.y + box.h + 3);
+      cctx.textAlign = 'center';
+      cctx.fillText('时间（帧号）→', box.x + box.w * 0.5, box.totalH - 6);
+
+      // 匀速参考对角线
+      cctx.strokeStyle = '#d4d4d8';
+      cctx.setLineDash([4, 4]);
+      cctx.beginPath();
+      cctx.moveTo(box.x, box.y + box.h);
+      cctx.lineTo(box.x + box.w, box.y);
+      cctx.stroke();
+      cctx.setLineDash([]);
+
+      // 1. 派生速度曲线（琥珀色柔和填充 + 描边）
+      let maxV = 2.5;
+      const vPts = [];
+      for (let i = 0; i <= 80; i++) {
+        const u = i / 80;
+        const v = Math.abs(evalVelocity(u));
+        if (v > maxV) maxV = v;
+        vPts.push({ u, v });
+      }
+      const normMaxV = Math.min(6.0, maxV * 1.12);
+
+      cctx.beginPath();
+      cctx.moveTo(box.x, box.y + box.h);
+      for (const pt of vPts) {
+        const p = toCanvasXY(pt.u, Math.min(1.05, pt.v / normMaxV), box);
+        cctx.lineTo(p.x, p.y);
+      }
+      cctx.lineTo(box.x + box.w, box.y + box.h);
+      cctx.closePath();
+      cctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+      cctx.fill();
+
+      cctx.beginPath();
+      vPts.forEach((pt, idx) => {
+        const p = toCanvasXY(pt.u, Math.min(1.05, pt.v / normMaxV), box);
+        if (idx === 0) cctx.moveTo(p.x, p.y); else cctx.lineTo(p.x, p.y);
+      });
+      cctx.strokeStyle = '#d97706';
+      cctx.lineWidth = 1.6;
+      cctx.stroke();
+
+      // 2. 位置-时间曲线（清爽钴蓝主线）
+      cctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const u = i / 100;
+        const y = evalCurve(u);
+        const p = toCanvasXY(u, y, box);
+        if (i === 0) cctx.moveTo(p.x, p.y); else cctx.lineTo(p.x, p.y);
+      }
+      cctx.strokeStyle = '#2563eb';
+      cctx.lineWidth = 2.6;
+      cctx.stroke();
+
+      // 3. 实时播放头竖线与交点
+      const rawT = state.frame / TOTAL_FRAMES;
+      const curY = evalCurve(rawT);
+      const px = box.x + rawT * box.w;
+      const py = box.y + (1 - curY) * box.h;
+
+      cctx.strokeStyle = 'rgba(24, 24, 27, 0.25)';
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.moveTo(px, box.y - 6);
+      cctx.lineTo(px, box.y + box.h + 6);
+      cctx.stroke();
+
+      cctx.fillStyle = '#18181b';
+      cctx.beginPath();
+      cctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      cctx.fill();
+
+      // 4. Bezier 可拖拽控制柄 P1 / P2
+      if (state.curveType === 'bezier') {
+        const [x1, y1, x2, y2] = state.bezier;
+        const p0 = toCanvasXY(0, 0, box);
+        const p1 = toCanvasXY(x1, y1, box);
+        const p2 = toCanvasXY(x2, y2, box);
+        const p3 = toCanvasXY(1, 1, box);
+
+        cctx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
+        cctx.lineWidth = 1.4;
+        cctx.beginPath(); cctx.moveTo(p0.x, p0.y); cctx.lineTo(p1.x, p1.y); cctx.stroke();
+
+        cctx.strokeStyle = 'rgba(225, 29, 72, 0.55)';
+        cctx.beginPath(); cctx.moveTo(p3.x, p3.y); cctx.lineTo(p2.x, p2.y); cctx.stroke();
+
+        // P1 圆点
+        cctx.fillStyle = '#2563eb';
+        cctx.strokeStyle = '#ffffff';
+        cctx.lineWidth = 2;
+        cctx.beginPath(); cctx.arc(p1.x, p1.y, draggingHandle === 'p1' ? 9 : 7.5, 0, Math.PI * 2); cctx.fill(); cctx.stroke();
+
+        // P2 圆点
+        cctx.fillStyle = '#e11d48';
+        cctx.beginPath(); cctx.arc(p2.x, p2.y, draggingHandle === 'p2' ? 9 : 7.5, 0, Math.PI * 2); cctx.fill(); cctx.stroke();
+
+        // 拖拽时显示实时坐标提示
+        if (draggingHandle) {
+          const hp = draggingHandle === 'p1' ? p1 : p2;
+          const label = draggingHandle === 'p1'
+            ? `P1 (${x1.toFixed(2)}, ${y1.toFixed(2)})`
+            : `P2 (${x2.toFixed(2)}, ${y2.toFixed(2)})`;
+          cctx.fillStyle = '#18181b';
+          const tw = 96;
+          const tx = Math.max(box.x, Math.min(box.x + box.w - tw, hp.x - tw / 2));
+          const ty = Math.max(6, hp.y - 26);
+          cctx.fillRect(tx, ty, tw, 18);
+          cctx.fillStyle = '#ffffff';
+          cctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+          cctx.textAlign = 'center';
+          cctx.fillText(label, tx + tw / 2, ty + 12);
+        }
+      }
+    }
+
+    curveCanvas.addEventListener('pointerdown', (e) => {
+      if (state.curveType !== 'bezier') return;
+      const rect = curveCanvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const box = graphBox();
+      const p1 = toCanvasXY(state.bezier[0], state.bezier[1], box);
+      const p2 = toCanvasXY(state.bezier[2], state.bezier[3], box);
+      const d1 = Math.hypot(cx - p1.x, cy - p1.y);
+      const d2 = Math.hypot(cx - p2.x, cy - p2.y);
+      if (d1 < 24 && d1 <= d2) draggingHandle = 'p1';
+      else if (d2 < 24) draggingHandle = 'p2';
+      if (draggingHandle) {
+        curveCanvas.setPointerCapture(e.pointerId);
+        clearActiveCurvePreset();
+        drawCurveEditor();
+      }
+    });
+
+    curveCanvas.addEventListener('pointermove', (e) => {
+      if (!draggingHandle || state.curveType !== 'bezier') return;
+      const rect = curveCanvas.getBoundingClientRect();
+      const box = graphBox();
+      const { nx, ny } = fromCanvasXY(e.clientX - rect.left, e.clientY - rect.top, box);
+      if (draggingHandle === 'p1') {
+        state.bezier[0] = Number(nx.toFixed(2));
+        state.bezier[1] = Number(ny.toFixed(2));
+      } else {
+        state.bezier[2] = Number(nx.toFixed(2));
+        state.bezier[3] = Number(ny.toFixed(2));
+      }
+      syncCurveControlsUI();
+      applyFrame(state.frame);
+      drawCurveEditor();
+    });
+
+    curveCanvas.addEventListener('pointerup', () => {
+      if (draggingHandle) {
+        draggingHandle = null;
+        drawCurveEditor();
+      }
+    });
+
+    curveCanvas.addEventListener('dblclick', () => {
+      applyCurvePreset('speedRamp');
+      showToast('已重置为经典钟形变速曲线');
+    });
+
+    // =========================================================
+    // 6. UI 同步与交互逻辑
+    // =========================================================
+    function clearActiveCurvePreset() {
+      state.curvePreset = 'custom';
+      document.querySelectorAll('#curve-presets button').forEach(b => b.classList.remove('active'));
+    }
+
+    function updateCodeExport() {
+      const codeEl = document.getElementById('code-export');
+      if (state.curveType === 'uCurve') {
+        codeEl.textContent =
+`// U 形英雄时刻（中段慢放强度 ${(state.uHold * 100).toFixed(0)}%）
+const raw = frame / (durationInFrames - 1);
+const c = 2 * raw - 1;
+const t = 0.5 * (${state.uHold.toFixed(2)} * c ** 3 + ${(1 - state.uHold).toFixed(2)} * c + 1);`;
+      } else {
+        const [x1, y1, x2, y2] = state.bezier.map(n => n.toFixed(2));
+        codeEl.textContent =
+`const t = interpolate(frame, [0, durationInFrames - 1], [0, 1], {
+  easing: Easing.bezier(${x1}, ${y1}, ${x2}, ${y2}),
+  extrapolateLeft: "clamp",
+  extrapolateRight: "clamp",
+});`;
+      }
+    }
+
+    function syncCurveControlsUI() {
+      const isU = state.curveType === 'uCurve';
+      document.getElementById('bezier-sliders').classList.toggle('hidden', isU);
+      document.getElementById('u-curve-sliders').classList.toggle('hidden', !isU);
+      document.getElementById('curve-mode-badge').textContent = isU ? 'U 形分段曲线' : '贝塞尔（可拖拽）';
+
+      if (!isU) {
+        const [x1, y1, x2, y2] = state.bezier;
+        document.getElementById('in-x1').value = x1;
+        document.getElementById('in-y1').value = y1;
+        document.getElementById('in-x2').value = x2;
+        document.getElementById('in-y2').value = y2;
+        document.getElementById('val-x1').textContent = x1.toFixed(2);
+        document.getElementById('val-y1').textContent = y1.toFixed(2);
+        document.getElementById('val-x2').textContent = x2.toFixed(2);
+        document.getElementById('val-y2').textContent = y2.toFixed(2);
+      } else {
+        document.getElementById('in-u-hold').value = state.uHold;
+        document.getElementById('val-u-hold').textContent = `${Math.round(state.uHold * 100)}%`;
+      }
+      updateCodeExport();
+    }
+
+    function applyCurvePreset(key) {
+      const p = CURVE_PRESETS[key];
+      if (!p) return;
+      state.curvePreset = key;
+      state.curveType = p.type;
+      if (p.type === 'bezier') state.bezier = [...p.p];
+      if (p.type === 'uCurve') state.uHold = p.hold;
+
+      document.querySelectorAll('#curve-presets button').forEach(b => {
+        b.classList.toggle('active', b.dataset.curve === key);
+      });
+      syncCurveControlsUI();
+      applyFrame(state.frame);
+      drawCurveEditor();
+    }
+
+    function applyShotPreset(key) {
+      if (!SHOT_PRESETS[key]) return;
+      state.shot = key;
+      document.querySelectorAll('#shot-presets button').forEach(b => {
+        b.classList.toggle('active', b.dataset.shot === key);
+      });
+      rebuildShotTrack();
+      applyFrame(state.frame);
+    }
+
+    function setViewMode(mode) {
+      state.view = mode;
+      const isPov = mode === 'pov';
+      directorGroup.visible = !isPov;
+      document.getElementById('overview-hint').classList.toggle('hidden', isPov);
+      document.getElementById('btn-reset-overview').classList.toggle('hidden', isPov);
+
+      const tabPov = document.getElementById('tab-pov');
+      const tabOv = document.getElementById('tab-overview');
+      tabPov.className = isPov
+        ? 'px-3 py-1 rounded-md text-xs font-semibold bg-zinc-800 text-white shadow-sm transition'
+        : 'px-3 py-1 rounded-md text-xs font-medium text-zinc-600 hover:text-zinc-900 transition';
+      tabOv.className = !isPov
+        ? 'px-3 py-1 rounded-md text-xs font-semibold bg-zinc-800 text-white shadow-sm transition'
+        : 'px-3 py-1 rounded-md text-xs font-medium text-zinc-600 hover:text-zinc-900 transition';
+
+      if (isPov) applyFrame(state.frame);
+      else updateOverviewCamera();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.opacity = '0'; }, 1500);
+    }
+
+    const btnPlay = document.getElementById('btn-play');
+    function syncPlayBtn() {
+      btnPlay.textContent = state.playing ? '暂停' : '播放';
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      syncPlayBtn();
+    }
+
+    function restartFromStart(withToast = false) {
+      state.frame = 0;
+      state.playing = true;
+      syncPlayBtn();
+      applyFrame(0);
+      drawCurveEditor();
+      if (withToast) showToast('已从第 0 帧重新播放 (S)');
+    }
+
+    function stepFrame(delta) {
+      state.playing = false;
+      syncPlayBtn();
+      state.frame = (state.frame + delta + TOTAL_FRAMES + 1) % (TOTAL_FRAMES + 1);
+      applyFrame(state.frame);
+      drawCurveEditor();
+    }
+
+    // 防止点击按钮后焦点残留拦截 Space 快捷键
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button')) {
+        e.target.closest('button').blur();
+      }
+    });
+
+    document.querySelectorAll('#shot-presets button').forEach(btn => {
+      btn.addEventListener('click', () => applyShotPreset(btn.dataset.shot));
+    });
+
+    document.querySelectorAll('#curve-presets button').forEach(btn => {
+      btn.addEventListener('click', () => applyCurvePreset(btn.dataset.curve));
+    });
+
+    document.getElementById('tab-pov').addEventListener('click', () => setViewMode('pov'));
+    document.getElementById('tab-overview').addEventListener('click', () => setViewMode('overview'));
+    document.getElementById('btn-reset-overview').addEventListener('click', () => {
+      resetOverviewCamera();
+      showToast('已复位导演视角');
+    });
+
+    btnPlay.addEventListener('click', togglePlay);
+    document.getElementById('btn-replay').addEventListener('click', () => restartFromStart(false));
+    document.getElementById('btn-step-prev').addEventListener('click', () => stepFrame(-1));
+    document.getElementById('btn-step-next').addEventListener('click', () => stepFrame(1));
+
+    document.querySelectorAll('.rate-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.playRate = parseFloat(btn.dataset.rate);
+        document.querySelectorAll('.rate-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'rate-btn px-2 py-1 rounded-md text-xs bg-zinc-800 border border-zinc-800 text-white transition'
+            : 'rate-btn btn-gray px-2 py-1 rounded-md text-xs';
+        });
+      });
+    });
+
+    document.getElementById('slider-frame').addEventListener('input', (e) => {
+      state.playing = false;
+      syncPlayBtn();
+      state.frame = parseFloat(e.target.value);
+      applyFrame(state.frame);
+      drawCurveEditor();
+    });
+
+    ['x1', 'y1', 'x2', 'y2'].forEach((id, idx) => {
+      document.getElementById('in-' + id).addEventListener('input', (e) => {
+        state.curveType = 'bezier';
+        state.bezier[idx] = parseFloat(e.target.value);
+        clearActiveCurvePreset();
+        syncCurveControlsUI();
+        applyFrame(state.frame);
+        drawCurveEditor();
+      });
+    });
+
+    document.getElementById('in-u-hold').addEventListener('input', (e) => {
+      state.uHold = parseFloat(e.target.value);
+      syncCurveControlsUI();
+      applyFrame(state.frame);
+      drawCurveEditor();
+    });
+
+    document.getElementById('in-roll-gain').addEventListener('input', (e) => {
+      state.rollGainDeg = parseFloat(e.target.value);
+      document.getElementById('val-roll-gain').textContent = `${state.rollGainDeg}°`;
+      applyFrame(state.frame);
+    });
+
+    document.getElementById('in-shake').addEventListener('input', (e) => {
+      state.shakePct = parseFloat(e.target.value);
+      document.getElementById('val-shake').textContent = `${state.shakePct}%`;
+      applyFrame(state.frame);
+    });
+
+    document.getElementById('in-fov-punch').addEventListener('input', (e) => {
+      state.fovPunchDeg = parseFloat(e.target.value);
+      document.getElementById('val-fov-punch').textContent = `+${state.fovPunchDeg}°`;
+      applyFrame(state.frame);
+    });
+
+    document.getElementById('chk-breath').addEventListener('change', (e) => {
+      state.breathOn = e.target.checked;
+      applyFrame(state.frame);
+    });
+
+    document.getElementById('chk-toon').addEventListener('change', (e) => {
+      state.toonOn = e.target.checked;
+      heroMainMesh.material = state.toonOn ? toonMat : stdMat;
+      heroOutlineMesh.visible = state.toonOn;
+      heroRimMesh.visible = state.toonOn;
+    });
+
+    document.getElementById('btn-reset-curve').addEventListener('click', () => {
+      applyCurvePreset('speedRamp');
+      showToast('已重置为经典钟形变速曲线');
+    });
+
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      state.frame = 0;
+      state.playing = true;
+      state.playRate = 1.0;
+      state.rollGainDeg = 16;
+      state.shakePct = 70;
+      state.fovPunchDeg = 20;
+      state.breathOn = true;
+      state.toonOn = true;
+
+      document.getElementById('in-roll-gain').value = 16;
+      document.getElementById('val-roll-gain').textContent = '16°';
+      document.getElementById('in-shake').value = 70;
+      document.getElementById('val-shake').textContent = '70%';
+      document.getElementById('in-fov-punch').value = 20;
+      document.getElementById('val-fov-punch').textContent = '+20°';
+      document.getElementById('chk-breath').checked = true;
+      document.getElementById('chk-toon').checked = true;
+      heroMainMesh.material = toonMat;
+      heroOutlineMesh.visible = true;
+      heroRimMesh.visible = true;
+
+      document.querySelectorAll('.rate-btn').forEach(b => {
+        const active = b.dataset.rate === '1';
+        b.className = active
+          ? 'rate-btn px-2 py-1 rounded-md text-xs bg-zinc-800 border border-zinc-800 text-white transition'
+          : 'rate-btn btn-gray px-2 py-1 rounded-md text-xs';
+      });
+
+      resetOverviewCamera();
+      syncPlayBtn();
+      applyShotPreset('corridor');
+      applyCurvePreset('speedRamp');
+      setViewMode('pov');
+      showToast('已重置全部运镜与曲线参数');
+    });
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      const text = document.getElementById('code-export').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Remotion 代码已复制')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Remotion 代码已复制'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    // 全局视频剪辑级快捷键（Space 播放/暂停，S 从头开始，←/→ 逐帧，V 切视角）
+    window.addEventListener('keydown', (e) => {
+      const tag = e.target ? e.target.tagName : '';
+      if (tag === 'TEXTAREA' || (tag === 'INPUT' && e.target.type === 'text')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'KeyS') {
+        e.preventDefault();
+        restartFromStart(true);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepFrame(e.shiftKey ? -5 : -1);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stepFrame(e.shiftKey ? 5 : 1);
+      } else if (e.code === 'KeyV') {
+        e.preventDefault();
+        setViewMode(state.view === 'pov' ? 'overview' : 'pov');
+      }
+    });
+
+    // =========================================================
+    // 7. 自适应尺寸与主渲染循环
+    // =========================================================
+    function resizeThree() {
+      const w = threeContainer.clientWidth || 640;
+      const h = threeContainer.clientHeight || 400;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    window.addEventListener('resize', () => {
+      resizeThree();
+      resizeCurveCanvas();
+    });
+
+    rebuildShotTrack();
+    syncCurveControlsUI();
+    resizeThree();
+    resizeCurveCanvas();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        resizeThree();
+        resizeCurveCanvas();
+      });
+      ro.observe(threeContainer);
+      ro.observe(curveCanvas);
+    }
+    applyFrame(0);
+
+    let lastTime = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.playing) {
+        state.frame = (state.frame + dt * FPS * state.playRate) % TOTAL_FRAMES;
+        applyFrame(state.frame);
+        drawCurveEditor();
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

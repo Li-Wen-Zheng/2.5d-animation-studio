@@ -1,0 +1,49 @@
+{
+  "project": "afterfall",
+  "episode": "ep02",
+  "currentStep": "step5a_polish",
+  "gates": {
+    "step1_project": {
+      "label": "Step 1 立项与单集/连载确认",
+      "status": "approved",
+      "notes": "用户指定续作 afterfall《最终求生》连载第 2 集 ep02，委托构思剧情。"
+    },
+    "step2_story": {
+      "label": "Step 2 剧情流程与每段出场人物",
+      "status": "approved",
+      "notes": "用户确认《敲门声》54 秒六段剧情、各段出场人物、父女关系与登记员证词反转，采用中文独白、短对白及同步字幕。"
+    },
+    "step3a_scene": {
+      "label": "Step 3a 3D 场景与整体画风（用户满意）",
+      "status": "approved",
+      "notes": "用户确认 B-07 场景和全局导演工作台，保留全景、铁网、敲击立柱、登记台、气密门五个视角。"
+    },
+    "step3b_characters": {
+      "label": "Step 3b 2D 人物（用户满意）",
+      "status": "approved",
+      "notes": "用户确认人物造型、站位、女生口罩状态和五位说话者的静态口型。保留六类共 61 个口型状态，后续按语音节奏驱动。"
+    },
+    "step4a_camera_plan": {
+      "label": "Step 4a 运镜策略与特效规划（用户同意）",
+      "status": "approved",
+      "notes": "用户确认 18 镜方案，强调电影级运镜、强冲击和多种特写。"
+    },
+    "step4b_animation": {
+      "label": "Step 4b 人物动作、运镜与特效预览（用户满意）",
+      "status": "approved",
+      "notes": "用户确认动作、运镜与特效满意。54 秒，24 fps，18 镜。敲门、扑网急拉、截棒三帧顿停、父女同框、手环与瞳孔特写已完成。五位角色按台词节奏驱动口型，父女同起，父亲晚两帧收口，独白闭唇。"
+    },
+    "step5a_polish": {
+      "label": "Step 5a 音效、音乐与整体氛围（用户满意）",
+      "status": "pending",
+      "notes": "用户指定最后加入配乐并直接审阅完整混音，沿用第一集悬疑钢琴。已完成五人中文合成配音、独立干声口型、音效、环境音、光雾与 D 小调毡音钢琴新编曲，54 秒 / 48 kHz 主轨，片尾半秒静音。等待用户确认最终视听效果。"
+    },
+    "step5b_export": {
+      "label": "Step 5b 用户明确确认导出成品",
+      "status": "pending",
+      "exportedFiles": [],
+      "notes": ""
+    }
+  },
+  "updatedAt": "2026-12-21T02:15:21.750Z"
+}

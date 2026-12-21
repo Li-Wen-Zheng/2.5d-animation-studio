@@ -462,7 +462,7 @@ export function drawStyledMouth(g, cx, cy, expr, { infected = 0, scaleX = 1 } = 
 }
 
 /** Rick & Morty 特色大眼白 + 精致星芒瞳孔 + 柔和半眯眼皮 + 眼袋细纹 */
-function drawStyledEye(g, ex, ey, expr, { skin, infected = 0, s = 1, gaze = 0, isTired = false, blink = false }) {
+function drawStyledEye(g, ex, ey, expr, { skin, infected = 0, s = 1, gaze = 0, isTired = false, blink = false, pupilScale = 1 }) {
   const rx = (expr === 'shock' || expr === 'panic' ? 10.6 : 9.6) * s
   const ry = expr === 'shock' || expr === 'panic' ? 10.8 : 9.6
 
@@ -499,7 +499,7 @@ function drawStyledEye(g, ex, ey, expr, { skin, infected = 0, s = 1, gaze = 0, i
   // 精致 Rick & Morty 不规则星芒瞳孔（细利清爽，告别粗折线！）
   const px = ex + gaze * 2.8
   const py = ey + (expr === 'confused' ? -0.2 : 0.6)
-  const pr = expr === 'shock' || expr === 'panic' ? 2.0 : 2.8
+  const pr = (expr === 'shock' || expr === 'panic' ? 2.0 : 2.8) * pupilScale
   g.fillStyle = INK
   g.beginPath()
   g.moveTo(px, py - pr)
@@ -583,7 +583,7 @@ export function drawHeadCell(g, cw, ch, view, opts) {
     rx = 36, ry = 41, skin = '#e7d5c2', hair = '#4d5d6b', hairStyle = 'messy',
     expr = 'neutral', glasses = false, mask = false, infected = 0,
     capAccent = null, rimColor = 'rgba(145,255,95,0.44)', isTired = false, uniBrow = false,
-    hairHighlight = true, beard = false, blush = false
+    hairHighlight = true, beard = false, blush = false, mouthPainter = drawStyledMouth
   } = opts
 
   const isSide = view === 'side'
@@ -887,7 +887,7 @@ export function drawHeadCell(g, cw, ch, view, opts) {
     else if (expr === 'shock' || expr === 'panic') { g.moveTo(6, -18); g.quadraticCurveTo(15, -24, 24, -17) }
     else { g.moveTo(7, -14); g.lineTo(23, -13) }
     g.stroke()
-    drawStyledEye(g, 15, -1, expr, { skin, infected, s: 0.86, gaze: 0.85, isTired, blink })
+    drawStyledEye(g, 15, -1, expr, { skin, infected, s: 0.86, gaze: 0.85, isTired, blink, pupilScale: opts.pupilScale })
     if (glasses) {
       g.strokeStyle = '#252328'; g.lineWidth = 2.0
       g.beginPath(); g.roundRect(7, -10, 16, 17, 3); g.stroke()
@@ -902,7 +902,7 @@ export function drawHeadCell(g, cw, ch, view, opts) {
       g.strokeStyle = '#d0d8dc'; g.lineWidth = 1.6
       g.beginPath(); g.moveTo(6, 12); g.lineTo(-9, 6); g.stroke()
     } else {
-      drawStyledMouth(g, 20, 22, expr, { infected, scaleX: 0.68 })
+      mouthPainter(g, 20, 22, expr, { infected, scaleX: 0.68 })
     }
     if (expr === 'shock' || expr === 'dread' || expr === 'panic') {
       fillRimStroke(g, (c) => {
@@ -945,7 +945,7 @@ export function drawHeadCell(g, cw, ch, view, opts) {
   }
 
   for (const s of [-1, 1]) {
-    drawStyledEye(g, fx + s * eyeGap, -1, expr, { skin, infected, s: is34 && s === 1 ? 0.8 : 1, gaze, isTired, blink })
+    drawStyledEye(g, fx + s * eyeGap, -1, expr, { skin, infected, s: is34 && s === 1 ? 0.8 : 1, gaze, isTired, blink, pupilScale: opts.pupilScale })
   }
 
   // 圆润有高光的现代眼镜
@@ -988,7 +988,7 @@ export function drawHeadCell(g, cw, ch, view, opts) {
     g.moveTo(fx + 1, 3)
     g.quadraticCurveTo(fx + (is34 ? 8 : 5.5), 11, fx + 0.5, 13.5)
     g.stroke()
-    drawStyledMouth(g, fx, 24, expr, { infected, scaleX: is34 ? 0.86 : 1 })
+    mouthPainter(g, fx, 24, expr, { infected, scaleX: is34 ? 0.86 : 1 })
   }
 
   // 感染青绿血管纹
@@ -1034,13 +1034,15 @@ export function buildHeadAtlas(spec, exprList) {
         skin: ec.skin ?? spec.skin ?? spec.palette?.skin ?? '#ead6c2',
         hair: spec.hair ?? spec.palette?.hair ?? '#455463',
         hairStyle: spec.hairStyle ?? (spec.type === 'guard' ? 'guardCap' : 'messy'),
-        expr: ec.expr,
+        expr: ec.face ?? ec.expr,
+        pupilScale: ec.pupilScale,
         glasses: spec.glasses ?? false,
         mask: spec.mask ?? false,
+        mouthPainter: spec.mouthPainter,
         infected: ec.infected ?? 0,
         capAccent: spec.capAccent ?? null,
         rimColor: spec.rimColor ?? 'rgba(150,255,95,0.4)',
-        isTired: spec.isTired ?? false,
+        isTired: ec.isTired ?? spec.isTired ?? false,
         uniBrow: spec.uniBrow ?? false,
         beard: spec.beard ?? false,
         blush: spec.blush ?? false

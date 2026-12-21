@@ -224,6 +224,7 @@ button, input, select, textarea {
 .panel-body::-webkit-scrollbar-thumb { background: #303036; border-radius: 2px; }
 
 /* Section Card */
+.sec[hidden] { display: none; }
 .sec {
   background: #101012;
   border: 1px solid var(--line);
